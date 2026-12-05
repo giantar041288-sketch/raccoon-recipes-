@@ -169,9 +169,13 @@ def build() -> dict:
                         for i in ings_raw
                     )
                     drops = entry.get("drops") or []
+                    t_raids = max(1, int(rec.get("total") or 1))
                     drop_str = ", ".join(
-                        f"{d[0]} {int(d[1]):,}".replace(",", " ")
-                        + (f" ({d[2]}×)" if len(drops) > 1 else "")
+                        (
+                            f"{round(int(d[2]) / t_raids * 100)}% {d[0]} {int(d[1]):,}".replace(",", " ") + f" ({d[2]}×)"
+                            if len(drops) > 1
+                            else f"{d[0]} {int(d[1]):,}".replace(",", " ")
+                        )
                         for d in drops[:3]
                     )
                     merged[(gkey, key_ings)] = {
