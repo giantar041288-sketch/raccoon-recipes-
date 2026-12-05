@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Рецепты Енота Матраса — LeBwa + WotStat</title>
+  <style>
+    :root {
+      --bg: #0b1120;
+      --card: #111827;
+      --border: #1e293b;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --cyan: #22d3ee;
+      --gold: #fbbf24;
+      --green: #4ade80;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 16px;
+    }
+    .wrap { max-width: 1260px; margin: 0 auto; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px 16px;
+    }
+    .head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 10px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border);
+    }
+    .title { font-size: 16px; font-weight: 700; }
+    .sub { font-size: 12px; color: var(--muted); margin-top: 3px; }
+    .controls { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+    .tab-row { display: flex; flex-wrap: wrap; gap: 6px; }
+    button.tab, button.btn {
+      background: #1e293b;
+      color: #cbd5e1;
+      border: 1px solid #334155;
+      border-radius: 8px;
+      padding: 6px 11px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: .15s;
+    }
+    button.tab:hover, button.btn:hover { border-color: #475569; color: #fff; }
+    button.tab.active-cyan { background: rgba(34,211,238,.15); border-color: var(--cyan); color: var(--cyan); }
+    button.tab.active-gold { background: rgba(251,191,36,.15); border-color: var(--gold); color: var(--gold); }
+    .search-row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      align-items: center;
+      margin: 10px 0;
+    }
+    input.search {
+      flex: 1;
+      min-width: 240px;
+      background: #0f172a;
+      color: var(--text);
+      border: 1px solid #334155;
+      border-radius: 8px;
+      padding: 7px 11px;
+      font-size: 13px;
+      outline: none;
+    }
+    input.search:focus { border-color: var(--cyan); }
+    .tbl-wrap { overflow-x: auto; max-height: 72vh; overflow-y: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th {
+      position: sticky;
+      top: 0;
+      background: #0f172a;
+      color: var(--muted);
+      text-align: left;
+      padding: 9px 10px;
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: .04em;
+      border-bottom: 1px solid var(--border);
+    }
+    td { padding: 9px 10px; border-bottom: 1px solid #1e293b88; vertical-align: middle; }
+    tr:hover td { background: rgba(255,255,255,.025); }
+    .num { text-align: right; white-space: nowrap; }
+    .pos { color: var(--green); }
+    .gold { color: var(--gold); }
+    .sky { color: #38bdf8; }
+    .pill {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 600;
+      border: 1px solid;
+      white-space: nowrap;
+    }
+    .empty { text-align: center; color: var(--muted); padding: 28px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="card">
+      <div class="head">
+        <div>
+          <div class="title">🦝 Объединённая база рецептов Енота Матраса (LeBwa + WotStat)</div>
+          <div class="sub" id="statsSub">Загрузка базы...</div>
+        </div>
+        <div class="controls">
+          <div class="tab-row" id="riskTabs">
+            <button class="tab" data-risk="100">100% верняки</button>
+            <button class="tab active-cyan" data-risk="70">≥ 70%</button>
+            <button class="tab" data-risk="50">≥ 50%</button>
+          </div>
+          <button class="tab active-cyan" id="btnHideServer">🚫 Без серверных</button>
+          <button class="tab active-gold" id="btnGroup">🧩 Группировать рецепты</button>
+          <button class="btn" id="btnRefresh">↻ Обновить</button>
+        </div>
+      </div>
+
+      <div class="tab-row" id="goalTabs"></div>
+
+      <div class="search-row">
+        <input class="search" id="searchInput" type="text" placeholder="🔍 Поиск по ингредиенту или награде (например: брошюра, резерв, 250)..." />
+        <input class="search" id="playerInput" type="text" style="max-width:240px;" placeholder="👤 Ник игрока (WotStat)..." />
+        <button class="btn" id="btnPlayerSearch">🔎 Найти игрока</button>
+      </div>
+
+      <div id="playerBox" style="display:none;margin-bottom:14px;padding:10px;border:1px solid var(--border);border-radius:10px;background:#0f172a;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+          <span id="playerTitle" style="font-size:13px;font-weight:700;color:var(--cyan);">Поиск игрока</span>
+          <button class="btn" id="btnClosePlayer" style="padding:3px 8px;font-size:11px;">✕ Закрыть</button>
+        </div>
+        <div class="tbl-wrap" style="max-height:280px;">
+          <table>
+            <thead>
+              <tr><th>Дата</th><th>Тип</th><th>Ингредиенты</th><th>Награда</th></tr>
+            </thead>
+            <tbody id="playerBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="tbl-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Цель</th>
+              <th>Ингредиенты (что положить)</th>
+              <th>Награда (что выпадает)</th>
+              <th class="num">Шанс</th>
+              <th class="num">Попытки</th>
+              <th>База</th>
+            </tr>
+          </thead>
+          <tbody id="tbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const state = {
+      raw: null,
+      goal: localStorage.getItem('rw_goal') || 'all',
+      risk: Number(localStorage.getItem('rw_risk') || 70) || 70,
+      hideServer: localStorage.getItem('rw_hide_server') !== '0',
+      groupSimilar: localStorage.getItem('rw_group') !== '0',
+      query: '',
+    };
+
+    const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    const fmtInt = (n) => Number(n || 0).toLocaleString('ru-RU');
+
+    function groupByIngredients(list) {
+      const buckets = new Map();
+      for (const r of list) {
+        const k = r.ing_key || r.ingredients;
+        if (!buckets.has(k)) buckets.set(k, []);
+        buckets.get(k).push(r);
+      }
+      const out = [];
+      for (const items of buckets.values()) {
+        if (items.length === 1) { out.push(items[0]); continue; }
+        items.sort((a, b) => (b.chance - a.chance) || (b.raids - a.raids));
+        const p = items[0];
+        const sources = [];
+        for (const it of items) for (const s of (it.sources || [])) if (!sources.includes(s)) sources.push(s);
+        const rew = items.slice(0, 3).map(it => `${Math.round(it.chance)}% ${it.rewards}`).join(' | ');
+        out.push({
+          ...p,
+          rewards: rew,
+          total_raids: Math.max(...items.map(i => i.total_raids)),
+          is_server: items.some(i => i.is_server),
+          source_label: sources.join(' + '),
+        });
+      }
+      return out;
+    }
+
+    function render() {
+      if (!state.raw) return;
+      const data = state.raw;
+      const lb = data.lebwa || {};
+      const ws = data.wotstat || {};
+      const upd = data.updated_ts
+        ? new Date(data.updated_ts * 1000).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
+        : '—';
+      document.getElementById('statsSub').textContent =
+        `Уникальных: ${fmtInt(data.total_unique)} • LeBwa: ${fmtInt(lb.total_raids)} походов (своих: ${fmtInt(lb.own_raids)}) • WotStat: ${fmtInt(ws.total_rows)} групп • Обновлено: ${upd}`;
+
+      document.querySelectorAll('#riskTabs [data-risk]').forEach(b => {
+        b.classList.toggle('active-cyan', Number(b.dataset.risk) === state.risk);
+      });
+      document.getElementById('btnHideServer').classList.toggle('active-cyan', state.hideServer);
+      document.getElementById('btnGroup').classList.toggle('active-gold', state.groupSimilar);
+
+      let pool = (data.recipes || []).filter(r =>
+        (!state.hideServer || !r.is_server) &&
+        (r.chance >= state.risk || (!state.hideServer && r.is_server)) &&
+        (r.total_raids >= 3 || (!state.hideServer && r.is_server))
+      );
+      if (state.groupSimilar) pool = groupByIngredients(pool);
+
+      const q = state.query.trim().toLowerCase();
+      if (q) {
+        pool = pool.filter(r =>
+          (r.ingredients || '').toLowerCase().includes(q) ||
+          (r.rewards || '').toLowerCase().includes(q)
+        );
+      }
+
+      const counts = { all: pool.length };
+      for (const g of (data.goals || [])) counts[g.key] = 0;
+      for (const r of pool) if (counts[r.goal] !== undefined) counts[r.goal]++;
+
+      const gTabs = document.getElementById('goalTabs');
+      const btns = [`<button class="tab ${state.goal === 'all' ? 'active-gold' : ''}" data-goal="all">Все (${counts.all})</button>`];
+      for (const g of (data.goals || [])) {
+        btns.push(`<button class="tab ${state.goal === g.key ? 'active-gold' : ''}" data-goal="${esc(g.key)}">${esc(g.icon)} ${esc(g.name)} (${counts[g.key] || 0})</button>`);
+      }
+      gTabs.innerHTML = btns.join('');
+      gTabs.querySelectorAll('[data-goal]').forEach(b => {
+        b.onclick = () => {
+          state.goal = b.dataset.goal;
+          localStorage.setItem('rw_goal', state.goal);
+          render();
+        };
+      });
+
+      const goalMap = Object.fromEntries((data.goals || []).map(g => [g.key, g]));
+      const filtered = pool
+        .filter(r => state.goal === 'all' || r.goal === state.goal)
+        .sort((a, b) => (Number(b.is_server) - Number(a.is_server)) || (b.chance - a.chance) || (b.total_raids - a.total_raids) || (b.raids - a.raids))
+        .slice(0, 250);
+
+      const tbody = document.getElementById('tbody');
+      if (!filtered.length) {
+        tbody.innerHTML = `<tr><td colspan="6" class="empty">Нет рецептов по выбранному фильтру</td></tr>`;
+        return;
+      }
+      tbody.innerHTML = filtered.map(r => {
+        const g = goalMap[r.goal] || { icon: '📦', name: r.goal };
+        const chCls = r.chance >= 99.9 ? 'pos' : (r.chance >= 70 ? 'gold' : 'sky');
+        const src = r.source_label || (r.sources || []).join(' + ');
+        const srcColor = src.includes('+') ? '#38bdf8' : (src === 'LeBwa' ? '#fb923c' : '#a855f7');
+        return `
+          <tr>
+            <td style="white-space:nowrap;">${esc(g.icon)} <span style="color:#cbd5e1;">${esc(g.name)}</span></td>
+            <td>${esc(r.ingredients)}</td>
+            <td style="color:#86efac;font-weight:600;">${esc(r.rewards)}</td>
+            <td class="num ${chCls}" style="font-weight:700;">${Number(r.chance).toFixed(1)}%</td>
+            <td class="num" style="color:var(--muted);">${r.raids}/${r.total_raids}</td>
+            <td><span class="pill" style="border-color:${srcColor}55;color:${srcColor};background:${srcColor}18;">${esc(src)}</span></td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    async function loadData(bust = false) {
+      try {
+        const res = await fetch('./data/recipes.json' + (bust ? `?t=${Date.now()}` : ''));
+        if (!res.ok) throw new Error(res.statusText);
+        state.raw = await res.json();
+        render();
+      } catch (e) {
+        document.getElementById('statsSub').textContent = 'Ошибка загрузки data/recipes.json';
+      }
+    }
+
+    document.querySelectorAll('#riskTabs [data-risk]').forEach(b => {
+      b.onclick = () => {
+        state.risk = Number(b.dataset.risk) || 70;
+        localStorage.setItem('rw_risk', String(state.risk));
+        render();
+      };
+    });
+    document.getElementById('btnHideServer').onclick = () => {
+      state.hideServer = !state.hideServer;
+      localStorage.setItem('rw_hide_server', state.hideServer ? '1' : '0');
+      render();
+    };
+    document.getElementById('btnGroup').onclick = () => {
+      state.groupSimilar = !state.groupSimilar;
+      localStorage.setItem('rw_group', state.groupSimilar ? '1' : '0');
+      render();
+    };
+    document.getElementById('btnRefresh').onclick = () => loadData(true);
+    document.getElementById('searchInput').oninput = (e) => {
+      state.query = e.target.value;
+      render();
+    };
+
+    async function searchPlayer() {
+      const clean = (document.getElementById('playerInput').value || '').trim().replace(/[^A-Za-z0-9_]/g, '');
+      if (!clean) return;
+      const box = document.getElementById('playerBox');
+      const title = document.getElementById('playerTitle');
+      const body = document.getElementById('playerBody');
+      box.style.display = 'block';
+      title.textContent = `⏳ Поиск ${clean} в базе WotStat...`;
+      body.innerHTML = '';
+      const sql = `SELECT playerName, toUnixTimestamp(dateTime) AS ts, isRecipe, \`ingredients.tag\` AS ing_tags, \`ingredients.amount\` AS ing_amounts, credits, gold, crystal, freeXP, equipCoin, premium, premiumPlus, lootboxFragments, \`lootboxes.tag\` AS lb_tags, \`lootboxes.count\` AS lb_counts, addedVehicles, \`crewBooks.tag\` AS book_tags, \`crewBooks.count\` AS book_counts, \`items.tag\` AS item_tags, \`items.count\` AS item_counts, \`boosters.tag\` AS booster_tags, \`boosters.count\` AS booster_counts FROM WOT.Event_OnRaccoonRaidReward WHERE region='RU' AND lower(playerName)=lower('${clean}') ORDER BY dateTime DESC LIMIT 100`;
+      try {
+        const res = await fetch('https://ru.wotstat.info/api/db/?user=public&database=WOT&default_format=JSON', {
+          method: 'POST',
+          body: sql,
+        });
+        const json = await res.json();
+        const rows = json.data || [];
+        title.textContent = rows.length
+          ? `👤 ${rows[0].playerName || clean} — найдено походов: ${rows.length}`
+          : `👤 ${clean} — не найден в базе WotStat`;
+        if (!rows.length) {
+          body.innerHTML = `<tr><td colspan="4" class="empty">Нет данных (игрок не использует мод WotStat или не отправлял походы)</td></tr>`;
+          return;
+        }
+        body.innerHTML = rows.map(r => {
+          const dt = r.ts ? new Date(r.ts * 1000).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '—';
+          const ings = (r.ing_tags || []).map((t, i) => `${t} ×${fmtInt((r.ing_amounts || [])[i])}`).join(' + ');
+          const rews = [];
+          if (r.credits) rews.push(`Кредиты ${fmtInt(r.credits)}`);
+          if (r.gold) rews.push(`Золото ${fmtInt(r.gold)}`);
+          if (r.crystal) rews.push(`Боны ${fmtInt(r.crystal)}`);
+          if (r.freeXP) rews.push(`Своб. опыт ${fmtInt(r.freeXP)}`);
+          if (r.equipCoin) rews.push(`Компоненты ${fmtInt(r.equipCoin)}`);
+          if (r.premium || r.premiumPlus) rews.push(`Премиум ${(r.premium || 0) + (r.premiumPlus || 0)} дн.`);
+          if (r.lootboxFragments) rews.push(`Фрагмент ×${r.lootboxFragments}`);
+          (r.lb_tags || []).forEach((t, i) => rews.push(`${t} ×${(r.lb_counts || [])[i]}`));
+          (r.addedVehicles || []).forEach(v => rews.push(`Танк ${v}`));
+          (r.book_tags || []).forEach((t, i) => rews.push(`${t} ×${(r.book_counts || [])[i]}`));
+          (r.item_tags || []).forEach((t, i) => rews.push(`${t} ×${(r.item_counts || [])[i]}`));
+          (r.booster_tags || []).forEach((t, i) => rews.push(`${t} ×${(r.booster_counts || [])[i]}`));
+          const tp = r.isRecipe === 'true'
+            ? `<span class="pill" style="border-color:#22c55e55;color:#4ade80;background:#22c55e18;">Серверный</span>`
+            : `<span class="pill" style="border-color:#a855f755;color:#c084fc;background:#a855f718;">Случайный</span>`;
+          return `<tr><td style="white-space:nowrap;color:var(--muted);">${esc(dt)}</td><td>${tp}</td><td>${esc(ings)}</td><td style="color:#86efac;font-weight:600;">${esc(rews.join(', ') || '—')}</td></tr>`;
+        }).join('');
+      } catch (e) {
+        title.textContent = 'Ошибка запроса к WotStat';
+      }
+    }
+    document.getElementById('btnPlayerSearch').onclick = searchPlayer;
+    document.getElementById('playerInput').onkeydown = (e) => { if (e.key === 'Enter') searchPlayer(); };
+    document.getElementById('btnClosePlayer').onclick = () => { document.getElementById('playerBox').style.display = 'none'; };
+
+    loadData(false);
+  </script>
+</body>
+</html>
