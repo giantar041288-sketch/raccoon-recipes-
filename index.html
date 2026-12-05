@@ -248,6 +248,51 @@
       cursor: pointer;
     }
     .qty-btn:hover { border-color: var(--gold); color: var(--gold); }
+    .player-search-box {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(34,211,238,.08);
+      border: 1.5px solid rgba(34,211,238,.45);
+      border-radius: 10px;
+      padding: 5px 8px;
+      box-shadow: 0 0 12px rgba(34,211,238,.12);
+    }
+    .player-search-box input {
+      background: #0b1120;
+      color: #fff;
+      border: 1px solid #334155;
+      border-radius: 7px;
+      padding: 6px 10px;
+      font-size: 13px;
+      width: 190px;
+      outline: none;
+    }
+    .player-search-box input:focus { border-color: var(--cyan); }
+    .btn-player {
+      background: linear-gradient(135deg, #0ea5e9, #22d3ee);
+      color: #082f49;
+      border: none;
+      border-radius: 7px;
+      padding: 7px 12px;
+      font-size: 12.5px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .btn-player:hover { filter: brightness(1.1); }
+    .btn-clear-nick {
+      background: #1e293b;
+      color: #94a3b8;
+      border: 1px solid #334155;
+      border-radius: 7px;
+      padding: 6px 9px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      display: none;
+    }
+    .btn-clear-nick:hover { background: #ef4444; color: #fff; border-color: #ef4444; }
   </style>
 </head>
 <body>
@@ -258,17 +303,23 @@
           <div class="title">🦝 Объединённая база рецептов Енота Матраса (LeBwa + WotStat)</div>
           <div class="sub" id="statsSub">Загрузка базы...</div>
         </div>
-        <div class="controls">
-          <div class="tab-row" id="riskTabs">
-            <button class="tab" data-risk="100">100% верняки</button>
-            <button class="tab active-cyan" data-risk="75">75–99%</button>
-            <button class="tab" data-risk="50">50–74%</button>
-          </div>
-          <button class="tab active-cyan" id="btnHideServer">🚫 Без серверных</button>
-          <button class="tab active-gold" id="btnGroup">🧩 Группировать рецепты</button>
-          <button class="tab" id="btnSort" title="Сортировать по награде (от большего к меньшему) или по шансу">⇅ Сортировка: по шансу</button>
-          <button class="btn" id="btnRefresh">↻ Обновить</button>
+        <div class="player-search-box">
+          <input id="playerInput" type="text" placeholder="👤 Ник игрока (WotStat)..." />
+          <button class="btn-clear-nick" id="btnClearNick" title="Убрать ник и скрыть историю">✕</button>
+          <button class="btn-player" id="btnPlayerSearch">🔎 Найти игрока</button>
         </div>
+      </div>
+
+      <div class="controls" style="margin-bottom:10px;">
+        <div class="tab-row" id="riskTabs">
+          <button class="tab" data-risk="100">100% верняки</button>
+          <button class="tab active-cyan" data-risk="75">75–99%</button>
+          <button class="tab" data-risk="50">50–74%</button>
+        </div>
+        <button class="tab active-cyan" id="btnHideServer">🚫 Без серверных</button>
+        <button class="tab active-gold" id="btnGroup">🧩 Группировать рецепты</button>
+        <button class="tab" id="btnSort" title="Сортировать по награде (от большего к меньшему) или по шансу">⇅ Сортировка: по шансу</button>
+        <button class="btn" id="btnRefresh">↻ Обновить</button>
       </div>
 
       <div class="slots-bar">
@@ -287,8 +338,6 @@
 
       <div class="search-row">
         <input class="search" id="searchInput" type="text" placeholder="🔍 Поиск по ингредиенту или награде (например: брошюра, резерв, 250)..." />
-        <input class="search" id="playerInput" type="text" style="max-width:240px;" placeholder="👤 Ник игрока (WotStat)..." />
-        <button class="btn" id="btnPlayerSearch">🔎 Найти игрока</button>
       </div>
 
       <div id="playerBox" style="display:none;margin-bottom:14px;padding:10px;border:1px solid var(--border);border-radius:10px;background:#0f172a;">
@@ -314,7 +363,7 @@
               <th>Ингредиенты (что положить)</th>
               <th id="thReward" style="cursor:pointer;user-select:none;" title="Нажмите для сортировки по награде">Награда (что выпадает) ⇅</th>
               <th class="num" id="thChance" style="cursor:pointer;user-select:none;" title="Сортировать по шансу">Шанс ▾</th>
-              <th class="num">Попытки</th>
+              <th class="num" id="thRaids" style="cursor:pointer;user-select:none;" title="Сортировать по количеству попыток">Попытки ⇅</th>
               <th>База</th>
             </tr>
           </thead>
@@ -572,20 +621,29 @@
       const sortBtn = document.getElementById('btnSort');
       const thRew = document.getElementById('thReward');
       const thCh = document.getElementById('thChance');
+      const thRaids = document.getElementById('thRaids');
+      thRew.textContent = 'Награда (что выпадает) ⇅';
+      thCh.textContent = 'Шанс';
+      thRaids.textContent = 'Попытки ⇅';
       if (state.sortBy === 'reward_desc') {
         sortBtn.textContent = '⬇ Награда: больше → меньше';
         sortBtn.classList.add('active-cyan');
         thRew.textContent = 'Награда (что выпадает) ▾';
-        thCh.textContent = 'Шанс';
       } else if (state.sortBy === 'reward_asc') {
         sortBtn.textContent = '⬆ Награда: меньше → больше';
         sortBtn.classList.add('active-cyan');
         thRew.textContent = 'Награда (что выпадает) ▴';
-        thCh.textContent = 'Шанс';
+      } else if (state.sortBy === 'raids_desc') {
+        sortBtn.textContent = '⬇ Попытки: больше → меньше';
+        sortBtn.classList.add('active-cyan');
+        thRaids.textContent = 'Попытки ▾';
+      } else if (state.sortBy === 'raids_asc') {
+        sortBtn.textContent = '⬆ Попытки: меньше → больше';
+        sortBtn.classList.add('active-cyan');
+        thRaids.textContent = 'Попытки ▴';
       } else {
         sortBtn.textContent = '⇅ Сортировка: по шансу';
         sortBtn.classList.remove('active-cyan');
-        thRew.textContent = 'Награда (что выпадает) ⇅';
         thCh.textContent = 'Шанс ▾';
       }
 
@@ -638,6 +696,12 @@
           }
           if (state.sortBy === 'reward_asc') {
             return (maxRewardAmt(a.rewards) - maxRewardAmt(b.rewards)) || (b.chance - a.chance) || (b.total_raids - a.total_raids);
+          }
+          if (state.sortBy === 'raids_desc') {
+            return (b.total_raids - a.total_raids) || (b.raids - a.raids) || (b.chance - a.chance);
+          }
+          if (state.sortBy === 'raids_asc') {
+            return (a.total_raids - b.total_raids) || (a.raids - b.raids) || (b.chance - a.chance);
           }
           return (Number(b.is_server) - Number(a.is_server)) || (b.chance - a.chance) || (b.total_raids - a.total_raids) || (b.raids - a.raids);
         })
@@ -696,12 +760,18 @@
       render();
     };
     document.getElementById('btnSort').onclick = () => {
-      state.sortBy = state.sortBy === 'chance' ? 'reward_desc' : (state.sortBy === 'reward_desc' ? 'reward_asc' : 'chance');
+      const order = ['chance', 'reward_desc', 'reward_asc', 'raids_desc', 'raids_asc'];
+      state.sortBy = order[(order.indexOf(state.sortBy) + 1) % order.length];
       localStorage.setItem('rw_sort', state.sortBy);
       render();
     };
     document.getElementById('thReward').onclick = () => {
       state.sortBy = state.sortBy === 'reward_desc' ? 'reward_asc' : 'reward_desc';
+      localStorage.setItem('rw_sort', state.sortBy);
+      render();
+    };
+    document.getElementById('thRaids').onclick = () => {
+      state.sortBy = state.sortBy === 'raids_desc' ? 'raids_asc' : 'raids_desc';
       localStorage.setItem('rw_sort', state.sortBy);
       render();
     };
@@ -716,6 +786,37 @@
       render();
     };
 
+    const TAG_NAMES = {
+      credits: 'Кредиты', gold: 'Золото', crystal: 'Боны', freeXP: 'Свободный опыт', equipCoin: 'Компоненты',
+      nyLootboxFragment: 'Фрагмент новогоднего контейнера', demountKit: 'Комплект демонтажа', recertificationForm: 'Бланк переаттестации',
+      booster_credits: 'Резерв кредитов (+50%)', booster_xp: 'Резерв опыта (+100%)', booster_free_xp_and_crew_xp: 'Резерв своб. опыта/экипажа (+300%)',
+      universalBrochure: 'Универсальная брошюра', universalGuide: 'Универсальное руководство', universalBook: 'Универсальное пособие',
+      personalBook: 'Персональное учебное пособие', 'brochure:ussr': 'Учебная брошюра (СССР)',
+      sixthSenseBattleBooster: 'Повышенное внимание', fireFightingBattleBooster: 'Искусство сбивать пламя',
+      pedantBattleBooster: 'Рациональная боеукладка', rancorousBattleBooster: 'Концентрация на цели',
+      lastEffortBattleBooster: 'Долг превыше всего', camouflageBattleBooster: 'Укрытия на местности',
+      improvedVentilationBattleBooster: 'Продувка воздуховодов', improvedSightsBattleBooster: 'Настройка прицела',
+      aimingStabilizerBattleBooster: 'Смазка стабилизаторов', coatedOpticsBattleBooster: 'Калибровка оптики',
+      rammerBattleBooster: 'Предбоевое ТО', smoothDrivingBattleBooster: 'Плавный ход',
+      smoothTurretBattleBooster: 'Плавный поворот башни', virtuosoBattleBooster: 'Тонкости работы КПП',
+      enhancedAimDrivesBattleBooster: 'Асбестовая обмотка', improvedConfigurationBattleBooster: 'Повышенная надёжность',
+      xpDirectivesBattleBooster1: 'Данные аэрофотосъёмки, тип 1', creditsDirectivesBattleBooster1: 'Доплата за выслугу, тип 1',
+      comboXpDirectivesBattleBooster1: 'Руководство по тактике, тип 1', xpDirectivesBattleBooster2: 'Данные аэрофотосъёмки, тип 2',
+      creditsDirectivesBattleBooster2: 'Доплата за выслугу, тип 2', comboXpDirectivesBattleBooster2: 'Руководство по тактике, тип 2',
+      modernizedAimDrivesAimingStabilizer1: 'Система управления огнём Т1', modernizedDamageVentilation1: 'Расточка каморы Т1',
+      modernizedExtraHealthReserveAntifragmentationLining1: 'Комплекс улучшения выживаемости Т1',
+      modernizedTankRammerSights1: 'Многозубая каретка досылателя Т1', modernizedTurbochargerRotationMechanism1: 'Система повышения мобильности Т1',
+    };
+    function labelTag(tag) {
+      const clean = String(tag || '').replace(/_common$/, '');
+      if (TAG_NAMES[clean]) return TAG_NAMES[clean];
+      if (/legendary/i.test(clean)) return 'Легендарный контейнер';
+      if (/arsenal/i.test(clean)) return 'Контейнер «Арсенал»';
+      if (/ny27|newyear|lootbox/i.test(clean) && !/decal/i.test(clean)) return 'Новогодний контейнер';
+      if (/decal/i.test(clean)) return 'Декаль «' + clean.split('/').pop() + '»';
+      return clean;
+    }
+
     async function searchPlayer() {
       const clean = (document.getElementById('playerInput').value || '').trim().replace(/[^A-Za-z0-9_]/g, '');
       if (!clean) return;
@@ -725,7 +826,7 @@
       box.style.display = 'block';
       title.textContent = `⏳ Поиск ${clean} в базе WotStat...`;
       body.innerHTML = '';
-      const sql = `SELECT playerName, toUnixTimestamp(dateTime) AS ts, isRecipe, \`ingredients.tag\` AS ing_tags, \`ingredients.amount\` AS ing_amounts, credits, gold, crystal, freeXP, equipCoin, premium, premiumPlus, lootboxFragments, \`lootboxes.tag\` AS lb_tags, \`lootboxes.count\` AS lb_counts, addedVehicles, \`crewBooks.tag\` AS book_tags, \`crewBooks.count\` AS book_counts, \`items.tag\` AS item_tags, \`items.count\` AS item_counts, \`boosters.tag\` AS booster_tags, \`boosters.count\` AS booster_counts FROM WOT.Event_OnRaccoonRaidReward WHERE region='RU' AND lower(playerName)=lower('${clean}') ORDER BY dateTime DESC LIMIT 100`;
+      const sql = `SELECT playerName, toUnixTimestamp(dateTime) AS ts, isRecipe, \`ingredients.tag\` AS ing_tags, \`ingredients.amount\` AS ing_amounts, credits, gold, crystal, freeXP, equipCoin, premium, premiumPlus, lootboxFragments, \`lootboxes.tag\` AS lb_tags, \`lootboxes.count\` AS lb_counts, addedVehicles, \`crewBooks.tag\` AS book_tags, \`crewBooks.count\` AS book_counts, \`items.tag\` AS item_tags, \`items.count\` AS item_counts, \`boosters.tag\` AS booster_tags, \`boosters.count\` AS booster_counts, \`equip.tag\` AS equip_tags, \`equip.count\` AS equip_counts, \`customizations.tag\` AS cust_tags, \`customizations.count\` AS cust_counts FROM WOT.Event_OnRaccoonRaidReward WHERE region='RU' AND lower(playerName)=lower('${clean}') ORDER BY dateTime DESC LIMIT 100`;
       try {
         const res = await fetch('https://ru.wotstat.info/api/db/?user=public&database=WOT&default_format=JSON', {
           method: 'POST',
@@ -742,32 +843,50 @@
         }
         body.innerHTML = rows.map(r => {
           const dt = r.ts ? new Date(r.ts * 1000).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '—';
-          const ings = (r.ing_tags || []).map((t, i) => `${t} ×${fmtInt((r.ing_amounts || [])[i])}`).join(' + ');
+          const ingsStr = (r.ing_tags || []).map((t, i) => {
+            const amt = Number((r.ing_amounts || [])[i] || 0);
+            const lbl = labelTag(t);
+            return amt < 1000 ? `${lbl} ×${fmtInt(amt)}` : `${lbl} ${fmtInt(amt)}`;
+          }).join(' + ');
           const rews = [];
           if (r.credits) rews.push(`Кредиты ${fmtInt(r.credits)}`);
           if (r.gold) rews.push(`Золото ${fmtInt(r.gold)}`);
           if (r.crystal) rews.push(`Боны ${fmtInt(r.crystal)}`);
-          if (r.freeXP) rews.push(`Своб. опыт ${fmtInt(r.freeXP)}`);
+          if (r.freeXP) rews.push(`Свободный опыт ${fmtInt(r.freeXP)}`);
           if (r.equipCoin) rews.push(`Компоненты ${fmtInt(r.equipCoin)}`);
           if (r.premium || r.premiumPlus) rews.push(`Премиум ${(r.premium || 0) + (r.premiumPlus || 0)} дн.`);
           if (r.lootboxFragments) rews.push(`Фрагмент ×${r.lootboxFragments}`);
-          (r.lb_tags || []).forEach((t, i) => rews.push(`${t} ×${(r.lb_counts || [])[i]}`));
+          (r.lb_tags || []).forEach((t, i) => rews.push(`${labelTag(t)} ×${(r.lb_counts || [])[i]}`));
           (r.addedVehicles || []).forEach(v => rews.push(`Танк ${v}`));
-          (r.book_tags || []).forEach((t, i) => rews.push(`${t} ×${(r.book_counts || [])[i]}`));
-          (r.item_tags || []).forEach((t, i) => rews.push(`${t} ×${(r.item_counts || [])[i]}`));
-          (r.booster_tags || []).forEach((t, i) => rews.push(`${t} ×${(r.booster_counts || [])[i]}`));
+          (r.book_tags || []).forEach((t, i) => rews.push(`${labelTag(t)} ×${(r.book_counts || [])[i]}`));
+          (r.item_tags || []).forEach((t, i) => rews.push(`${labelTag(t)} ×${(r.item_counts || [])[i]}`));
+          (r.booster_tags || []).forEach((t, i) => rews.push(`${labelTag(t)} ×${(r.booster_counts || [])[i]}`));
+          (r.equip_tags || []).forEach((t, i) => rews.push(`${labelTag(t)} ×${(r.equip_counts || [])[i]}`));
+          (r.cust_tags || []).forEach((t, i) => rews.push(`${labelTag(t)} ×${(r.cust_counts || [])[i]}`));
           const tp = r.isRecipe === 'true'
             ? `<span class="pill" style="border-color:#22c55e55;color:#4ade80;background:#22c55e18;">Серверный</span>`
             : `<span class="pill" style="border-color:#a855f755;color:#c084fc;background:#a855f718;">Случайный</span>`;
-          return `<tr><td style="white-space:nowrap;color:var(--muted);">${esc(dt)}</td><td>${tp}</td><td>${esc(ings)}</td><td style="color:#86efac;font-weight:600;">${esc(rews.join(', ') || '—')}</td></tr>`;
+          return `<tr><td style="white-space:nowrap;color:var(--muted);">${esc(dt)}</td><td>${tp}</td><td>${formatIngredientsHtml(ingsStr)}</td><td>${formatRewardsHtml(rews.join(', ') || '—')}</td></tr>`;
         }).join('');
       } catch (e) {
         title.textContent = 'Ошибка запроса к WotStat';
       }
     }
+    function clearPlayerSearch() {
+      document.getElementById('playerInput').value = '';
+      document.getElementById('btnClearNick').style.display = 'none';
+      document.getElementById('playerBox').style.display = 'none';
+      document.getElementById('playerBody').innerHTML = '';
+    }
     document.getElementById('btnPlayerSearch').onclick = searchPlayer;
+    document.getElementById('playerInput').oninput = (e) => {
+      const val = (e.target.value || '').trim();
+      document.getElementById('btnClearNick').style.display = val ? 'inline-block' : 'none';
+      if (!val) clearPlayerSearch();
+    };
     document.getElementById('playerInput').onkeydown = (e) => { if (e.key === 'Enter') searchPlayer(); };
-    document.getElementById('btnClosePlayer').onclick = () => { document.getElementById('playerBox').style.display = 'none'; };
+    document.getElementById('btnClearNick').onclick = clearPlayerSearch;
+    document.getElementById('btnClosePlayer').onclick = clearPlayerSearch;
 
     for (let i = 0; i < 3; i++) {
       document.getElementById(`slot${i}`).onclick = (e) => {
