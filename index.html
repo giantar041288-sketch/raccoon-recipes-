@@ -353,6 +353,7 @@
             <tbody id="playerBody"></tbody>
           </table>
         </div>
+        <div id="playerSummary" style="margin-top:10px;padding-top:10px;border-top:1px solid var(--border);display:none;font-size:12.5px;"></div>
       </div>
 
       <div class="tbl-wrap">
@@ -806,6 +807,8 @@
       modernizedAimDrivesAimingStabilizer1: 'Система управления огнём Т1', modernizedDamageVentilation1: 'Расточка каморы Т1',
       modernizedExtraHealthReserveAntifragmentationLining1: 'Комплекс улучшения выживаемости Т1',
       modernizedTankRammerSights1: 'Многозубая каретка досылателя Т1', modernizedTurbochargerRotationMechanism1: 'Система повышения мобильности Т1',
+      ny_2027_big: 'Новогодний контейнер', ny27_big: 'Новогодний контейнер',
+      ny_2027_legendary: 'Легендарный контейнер', ny_2027_arsenal: 'Контейнер «Арсенал»',
     };
     function labelTag(tag) {
       const clean = String(tag || '').replace(/_common$/, '');
@@ -815,6 +818,138 @@
       if (/ny27|newyear|lootbox/i.test(clean) && !/decal/i.test(clean)) return 'Новогодний контейнер';
       if (/decal/i.test(clean)) return 'Декаль «' + clean.split('/').pop() + '»';
       return clean;
+    }
+
+    function estimateItemSilver(tag, count) {
+      const t = String(tag || '').replace(/_common$/, '');
+      const c = Number(count || 0);
+      if (t === 'credits') return c;
+      if (t === 'gold' || t === 'equipCoin') return c * 400;
+      if (t === 'crystal') return c * 2000;
+      if (t === 'freeXP') return c * 16;
+      if (t === 'nyLootboxFragment') return c * 100000;
+      if (/legendary/i.test(t)) return c * 400000;
+      if (/arsenal/i.test(t)) return c * 150000;
+      if (/ny_?20?27|lootbox/i.test(t)) return c * 100000;
+      if (t === 'universalBook' || t === 'personalBook') return c * 200000;
+      if (t === 'universalGuide') return c * 100000;
+      if (/brochure/i.test(t)) return c * 50000;
+      if (/booster_/.test(t)) return c * 20000;
+      if (/BattleBooster|demountKit|recertificationForm/.test(t)) return c * 10000;
+      if (/modernized/.test(t)) return c * 50000;
+      return 0;
+    }
+
+    function fmtShortSil(v) {
+      const abs = Math.abs(v);
+      const sign = v > 0 ? '+' : (v < 0 ? '-' : '');
+      if (abs >= 1e6) return `${sign}${(abs / 1e6).toFixed(2)} млн`;
+      if (abs >= 1e3) return `${sign}${Math.round(abs / 1e3)} тыс.`;
+      return `${sign}${Math.round(abs)}`;
+    }
+
+    function renderPlayerSummary(rows) {
+      const box = document.getElementById('playerSummary');
+      if (!rows.length) { box.style.display = 'none'; return; }
+      const spentCur = { credits: 0, gold: 0, crystal: 0, freeXP: 0, equipCoin: 0 };
+      const gainedCur = { credits: 0, gold: 0, crystal: 0, freeXP: 0, equipCoin: 0, premium: 0 };
+      const spentItems = new Map();
+      const gainedItems = new Map();
+      let spentVal = 0, gainedVal = 0;
+
+      for (const r of rows) {
+        (r.ing_tags || []).forEach((t, i) => {
+          const amt = Number((r.ing_amounts || [])[i] || 0);
+          spentVal += estimateItemSilver(t, amt);
+          if (spentCur[t] !== undefined) spentCur[t] += amt;
+          else {
+            const lbl = labelTag(t);
+            spentItems.set(lbl, (spentItems.get(lbl) || 0) + amt);
+          }
+        });
+        gainedCur.credits += Number(r.credits || 0);
+        gainedCur.gold += Number(r.gold || 0);
+        gainedCur.crystal += Number(r.crystal || 0);
+        gainedCur.freeXP += Number(r.freeXP || 0);
+        gainedCur.equipCoin += Number(r.equipCoin || 0);
+        gainedCur.premium += Number(r.premium || 0) + Number(r.premiumPlus || 0);
+
+        gainedVal += Number(r.credits || 0) + Number(r.gold || 0) * 400 + Number(r.crystal || 0) * 2000 + Number(r.freeXP || 0) * 16 + Number(r.equipCoin || 0) * 400;
+        gainedVal += (Number(r.premium || 0) + Number(r.premiumPlus || 0)) * 100000;
+        gainedVal += Number(r.lootboxFragments || 0) * 100000;
+        if (r.lootboxFragments) gainedItems.set('Фрагмент', (gainedItems.get('Фрагмент') || 0) + Number(r.lootboxFragments));
+
+        const addArr = (tags, cnts) => (tags || []).forEach((t, i) => {
+          const c = Number((cnts || [])[i] || 0);
+          gainedVal += estimateItemSilver(t, c);
+          const lbl = labelTag(t);
+          gainedItems.set(lbl, (gainedItems.get(lbl) || 0) + c);
+        });
+        addArr(r.lb_tags, r.lb_counts);
+        addArr(r.book_tags, r.book_counts);
+        addArr(r.item_tags, r.item_counts);
+        addArr(r.booster_tags, r.booster_counts);
+        addArr(r.equip_tags, r.equip_counts);
+        addArr(r.cust_tags, r.cust_counts);
+        (r.addedVehicles || []).forEach(v => {
+          gainedVal += 1000000;
+          gainedItems.set(`Танк ${v}`, (gainedItems.get(`Танк ${v}`) || 0) + 1);
+        });
+      }
+
+      const curNames = [
+        ['credits', 'Кредиты'], ['gold', 'Золото'], ['crystal', 'Боны'],
+        ['freeXP', 'Своб. опыт'], ['equipCoin', 'Компоненты'],
+      ];
+      const fmtCurList = (obj, isPrem) => {
+        const arr = curNames.filter(([k]) => obj[k] > 0).map(([k, n]) => `${n}: <b style="color:#fff;">${fmtInt(obj[k])}</b>`);
+        if (isPrem && obj.premium > 0) arr.push(`Премиум: <b style="color:#fbbf24;">${obj.premium} дн.</b>`);
+        return arr;
+      };
+      const spentList = [
+        ...fmtCurList(spentCur, false),
+        ...Array.from(spentItems.entries()).map(([k, v]) => `${esc(k)} <b style="color:#fbbf24;">×${fmtInt(v)}</b>`),
+      ];
+      const gainedList = [
+        ...fmtCurList(gainedCur, true),
+        ...Array.from(gainedItems.entries()).map(([k, v]) => `${esc(k)} <b style="color:#4ade80;">×${fmtInt(v)}</b>`),
+      ];
+      const netParts = curNames
+        .map(([k, n]) => [n, (gainedCur[k] || 0) - (spentCur[k] || 0)])
+        .filter(([, d]) => d !== 0)
+        .map(([n, d]) => `<span style="color:${d > 0 ? '#4ade80' : '#f87171'};font-weight:700;">${n}: ${d > 0 ? '+' : ''}${fmtInt(d)}</span>`);
+      if (gainedCur.premium > 0) netParts.push(`<span style="color:#fbbf24;font-weight:700;">Премиум: +${gainedCur.premium} дн.</span>`);
+
+      const profit = gainedVal - spentVal;
+      const roi = spentVal > 0 ? Math.round((profit / spentVal) * 100) : 0;
+      let verdict = '⚖️ Около нуля', vColor = '#94a3b8';
+      if (roi >= 100) { verdict = `🔥 Очень выгодно (${roi >= 0 ? '+' : ''}${roi}%)`; vColor = '#4ade80'; }
+      else if (roi >= 20) { verdict = `✅ В хорошем плюсе (+${roi}%)`; vColor = '#4ade80'; }
+      else if (roi >= 0) { verdict = `⚖️ В небольшом плюсе (+${roi}%)`; vColor = '#38bdf8'; }
+      else if (roi > -25) { verdict = `⚠️ Небольшой минус (${roi}%)`; vColor = '#fbbf24'; }
+      else { verdict = `⛔ Ушёл в минус (${roi}%)`; vColor = '#f87171'; }
+
+      box.style.display = 'block';
+      box.innerHTML = `
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px;">
+          <div style="background:#111827;border:1px solid #1e293b;border-radius:8px;padding:8px 10px;">
+            <div style="color:#f87171;font-weight:700;margin-bottom:4px;">📤 Вложено (расход):</div>
+            <div style="color:#cbd5e1;line-height:1.5;">${spentList.join(' • ') || '—'}</div>
+          </div>
+          <div style="background:#111827;border:1px solid #1e293b;border-radius:8px;padding:8px 10px;">
+            <div style="color:#4ade80;font-weight:700;margin-bottom:4px;">📥 Получено (доход):</div>
+            <div style="color:#cbd5e1;line-height:1.5;">${gainedList.join(' • ') || '—'}</div>
+          </div>
+          <div style="background:#111827;border:1px solid #1e293b;border-radius:8px;padding:8px 10px;">
+            <div style="color:#38bdf8;font-weight:700;margin-bottom:4px;">📊 Итог и оценка эффективности:</div>
+            <div style="line-height:1.5;margin-bottom:4px;">${netParts.join(' • ') || 'Без изменений по валютам'}</div>
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+              <span class="pill" style="border-color:${vColor}55;color:${vColor};background:${vColor}18;">${verdict}</span>
+              <span style="color:#94a3b8;font-size:11.5px;">Баланс в сер.: <b style="color:${profit >= 0 ? '#4ade80' : '#f87171'};">${fmtShortSil(profit)}</b></span>
+            </div>
+          </div>
+        </div>
+      `;
     }
 
     async function searchPlayer() {
@@ -839,8 +974,10 @@
           : `👤 ${clean} — не найден в базе WotStat`;
         if (!rows.length) {
           body.innerHTML = `<tr><td colspan="4" class="empty">Нет данных (игрок не использует мод WotStat или не отправлял походы)</td></tr>`;
+          renderPlayerSummary([]);
           return;
         }
+        renderPlayerSummary(rows);
         body.innerHTML = rows.map(r => {
           const dt = r.ts ? new Date(r.ts * 1000).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '—';
           const ingsStr = (r.ing_tags || []).map((t, i) => {
@@ -877,6 +1014,7 @@
       document.getElementById('btnClearNick').style.display = 'none';
       document.getElementById('playerBox').style.display = 'none';
       document.getElementById('playerBody').innerHTML = '';
+      document.getElementById('playerSummary').style.display = 'none';
     }
     document.getElementById('btnPlayerSearch').onclick = searchPlayer;
     document.getElementById('playerInput').oninput = (e) => {
