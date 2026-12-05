@@ -92,7 +92,42 @@
       border-bottom: 1px solid var(--border);
     }
     td { padding: 9px 10px; border-bottom: 1px solid #1e293b88; vertical-align: middle; }
-    tr:hover td { background: rgba(255,255,255,.025); }
+    tr:nth-child(even) td { background: rgba(255,255,255,.015); }
+    tr:hover td { background: rgba(56,189,248,.06); }
+    .ing-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      background: #0f172a;
+      border: 1px solid #1e293b;
+      border-radius: 6px;
+      padding: 2px 7px;
+      margin: 2px 0;
+      font-size: 12px;
+      color: #e2e8f0;
+    }
+    .ing-qty { color: var(--gold); font-weight: 700; }
+    .ing-plus { color: #64748b; margin: 0 3px; font-weight: 700; }
+    .rew-line {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 5px;
+      margin: 2px 0;
+      font-size: 12.5px;
+    }
+    .rew-pct {
+      background: rgba(56,189,248,.14);
+      color: #38bdf8;
+      border: 1px solid rgba(56,189,248,.35);
+      border-radius: 5px;
+      padding: 1px 5px;
+      font-size: 11px;
+      font-weight: 700;
+    }
+    .rew-name { color: #cbd5e1; font-weight: 500; }
+    .rew-amt { color: #4ade80; font-weight: 700; }
+    .rew-cnt { color: #64748b; font-size: 11px; }
     .num { text-align: right; white-space: nowrap; }
     .pos { color: var(--green); }
     .gold { color: var(--gold); }
@@ -231,6 +266,7 @@
           </div>
           <button class="tab active-cyan" id="btnHideServer">🚫 Без серверных</button>
           <button class="tab active-gold" id="btnGroup">🧩 Группировать рецепты</button>
+          <button class="tab" id="btnSort" title="Сортировать по награде (от большего к меньшему) или по шансу">⇅ Сортировка: по шансу</button>
           <button class="btn" id="btnRefresh">↻ Обновить</button>
         </div>
       </div>
@@ -276,8 +312,8 @@
             <tr>
               <th>Цель</th>
               <th>Ингредиенты (что положить)</th>
-              <th>Награда (что выпадает)</th>
-              <th class="num">Шанс</th>
+              <th id="thReward" style="cursor:pointer;user-select:none;" title="Нажмите для сортировки по награде">Награда (что выпадает) ⇅</th>
+              <th class="num" id="thChance" style="cursor:pointer;user-select:none;" title="Сортировать по шансу">Шанс ▾</th>
               <th class="num">Попытки</th>
               <th>База</th>
             </tr>
@@ -306,6 +342,7 @@
       risk: (() => { const v = Number(localStorage.getItem('rw_risk') || 75); return v === 70 ? 75 : (v || 75); })(),
       hideServer: localStorage.getItem('rw_hide_server') !== '0',
       groupSimilar: localStorage.getItem('rw_group') !== '0',
+      sortBy: localStorage.getItem('rw_sort') || 'chance',
       query: '',
       slots: [null, null, null], // { tag, label, qty: number|null }
       activeSlotIdx: 0,
@@ -314,6 +351,43 @@
 
     const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
     const fmtInt = (n) => Number(n || 0).toLocaleString('ru-RU');
+
+    function formatIngredientsHtml(str) {
+      return String(str || '').split(' + ').map(part => {
+        const m = part.trim().match(/^(.*?)\s+([×x]?\d[\d\s]*)$/i);
+        if (!m) return `<span class="ing-chip">${esc(part)}</span>`;
+        return `<span class="ing-chip"><span>${esc(m[1])}</span><span class="ing-qty">${esc(m[2])}</span></span>`;
+      }).join('<span class="ing-plus">+</span>');
+    }
+
+    function maxRewardAmt(str) {
+      let best = 0;
+      for (const part of String(str || '').split(/\s*[|,]\s*/)) {
+        let s = part.trim().replace(/^\d+(?:\.\d+)?%\s+/, '').replace(/\s*\(\d+[×x]\)$/, '');
+        const m = s.match(/([×x]?\d[\d\s]*)$/);
+        if (m) {
+          const n = Number(m[1].replace(/\D/g, ''));
+          if (n > best) best = n;
+        }
+      }
+      return best;
+    }
+
+    function formatRewardsHtml(str) {
+      const parts = String(str || '').split(/\s*\|\s*|\s*,\s*/).filter(Boolean);
+      return parts.map(part => {
+        let s = part.trim();
+        let pct = '', cnt = '';
+        const pm = s.match(/^(\d+(?:\.\d+)?%)\s+(.*)$/);
+        if (pm) { pct = pm[1]; s = pm[2]; }
+        const cm = s.match(/^(.*?)\s*\((\d+[×x])\)$/);
+        if (cm) { s = cm[1]; cnt = cm[2]; }
+        const am = s.match(/^(.*?)\s+([×x]?\d[\d\s]*)$/);
+        const name = am ? am[1] : s;
+        const amt = am ? am[2] : '';
+        return `<div class="rew-line">${pct ? `<span class="rew-pct">${esc(pct)}</span>` : ''}<span class="rew-name">${esc(name)}</span>${amt ? `<span class="rew-amt">${esc(amt)}</span>` : ''}${cnt ? `<span class="rew-cnt">(${esc(cnt)})</span>` : ''}</div>`;
+      }).join('');
+    }
 
     function parseIngPairs(r) {
       if (r._pairs) return r._pairs;
@@ -495,6 +569,25 @@
       });
       document.getElementById('btnHideServer').classList.toggle('active-cyan', state.hideServer);
       document.getElementById('btnGroup').classList.toggle('active-gold', state.groupSimilar);
+      const sortBtn = document.getElementById('btnSort');
+      const thRew = document.getElementById('thReward');
+      const thCh = document.getElementById('thChance');
+      if (state.sortBy === 'reward_desc') {
+        sortBtn.textContent = '⬇ Награда: больше → меньше';
+        sortBtn.classList.add('active-cyan');
+        thRew.textContent = 'Награда (что выпадает) ▾';
+        thCh.textContent = 'Шанс';
+      } else if (state.sortBy === 'reward_asc') {
+        sortBtn.textContent = '⬆ Награда: меньше → больше';
+        sortBtn.classList.add('active-cyan');
+        thRew.textContent = 'Награда (что выпадает) ▴';
+        thCh.textContent = 'Шанс';
+      } else {
+        sortBtn.textContent = '⇅ Сортировка: по шансу';
+        sortBtn.classList.remove('active-cyan');
+        thRew.textContent = 'Награда (что выпадает) ⇅';
+        thCh.textContent = 'Шанс ▾';
+      }
 
       renderSlots();
 
@@ -539,7 +632,15 @@
       const goalMap = Object.fromEntries((data.goals || []).map(g => [g.key, g]));
       const filtered = pool
         .filter(r => state.goal === 'all' || r.goal === state.goal)
-        .sort((a, b) => (Number(b.is_server) - Number(a.is_server)) || (b.chance - a.chance) || (b.total_raids - a.total_raids) || (b.raids - a.raids))
+        .sort((a, b) => {
+          if (state.sortBy === 'reward_desc') {
+            return (maxRewardAmt(b.rewards) - maxRewardAmt(a.rewards)) || (b.chance - a.chance) || (b.total_raids - a.total_raids);
+          }
+          if (state.sortBy === 'reward_asc') {
+            return (maxRewardAmt(a.rewards) - maxRewardAmt(b.rewards)) || (b.chance - a.chance) || (b.total_raids - a.total_raids);
+          }
+          return (Number(b.is_server) - Number(a.is_server)) || (b.chance - a.chance) || (b.total_raids - a.total_raids) || (b.raids - a.raids);
+        })
         .slice(0, 250);
 
       const tbody = document.getElementById('tbody');
@@ -555,8 +656,8 @@
         return `
           <tr>
             <td style="white-space:nowrap;">${esc(g.icon)} <span style="color:#cbd5e1;">${esc(g.name)}</span></td>
-            <td>${esc(r.ingredients)}</td>
-            <td style="color:#86efac;font-weight:600;">${esc(r.rewards)}</td>
+            <td>${formatIngredientsHtml(r.ingredients)}</td>
+            <td>${formatRewardsHtml(r.rewards)}</td>
             <td class="num ${chCls}" style="font-weight:700;">${Number(r.chance).toFixed(1)}%</td>
             <td class="num" style="color:var(--muted);">${r.raids}/${r.total_raids}</td>
             <td><span class="pill" style="border-color:${srcColor}55;color:${srcColor};background:${srcColor}18;">${esc(src)}</span></td>
@@ -592,6 +693,21 @@
     document.getElementById('btnGroup').onclick = () => {
       state.groupSimilar = !state.groupSimilar;
       localStorage.setItem('rw_group', state.groupSimilar ? '1' : '0');
+      render();
+    };
+    document.getElementById('btnSort').onclick = () => {
+      state.sortBy = state.sortBy === 'chance' ? 'reward_desc' : (state.sortBy === 'reward_desc' ? 'reward_asc' : 'chance');
+      localStorage.setItem('rw_sort', state.sortBy);
+      render();
+    };
+    document.getElementById('thReward').onclick = () => {
+      state.sortBy = state.sortBy === 'reward_desc' ? 'reward_asc' : 'reward_desc';
+      localStorage.setItem('rw_sort', state.sortBy);
+      render();
+    };
+    document.getElementById('thChance').onclick = () => {
+      state.sortBy = 'chance';
+      localStorage.setItem('rw_sort', 'chance');
       render();
     };
     document.getElementById('btnRefresh').onclick = () => loadData(true);
