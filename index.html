@@ -369,7 +369,7 @@
         <div class="tbl-wrap" style="max-height:280px;">
           <table>
             <thead>
-              <tr><th>Дата</th><th>Тип</th><th>Ингредиенты</th><th>Награда</th></tr>
+              <tr><th>Дата</th><th>Тип</th><th>Ингредиенты</th><th>Время похода</th><th>Награда</th></tr>
             </thead>
             <tbody id="playerBody"></tbody>
           </table>
@@ -883,8 +883,11 @@
       let spentVal = 0, gainedVal = 0;
       let srvRaids = 0, rndRaids = 0, lbCnt = 0, fragCnt = 0;
 
+      const srvSet = new Set(((state.raw && state.raw.recipes) || []).filter(x => x.is_server).map(x => x.ing_key));
       for (const r of rows) {
-        if (r.isRecipe === 'true') srvRaids++; else rndRaids++;
+        const ik = (r.ing_tags || []).map((t, i) => [String(t || '').replace(/_common$/, ''), Number((r.ing_amounts || [])[i] || 0)]).sort((a, b) => a[0].localeCompare(b[0]) || (a[1] - b[1])).map(([t, q]) => `${t}:${q}`).join('|');
+        r._isSrv = (r.isRecipe === 'true') || srvSet.has(ik);
+        if (r._isSrv) srvRaids++; else rndRaids++;
         (r.ing_tags || []).forEach((t, i) => {
           const amt = Number((r.ing_amounts || [])[i] || 0);
           spentVal += estimateItemSilver(t, amt);
@@ -1023,6 +1026,15 @@
       `;
     }
 
+    function fmtDur(sec, boosted) {
+      const s = Number(sec || 0);
+      if (!s || s <= 0) return '<span style="color:#64748b;">—</span>';
+      const h = Math.floor(s / 3600);
+      const m = Math.round((s % 3600) / 60);
+      const txt = h > 0 ? (m > 0 ? `${h} ч ${m} мин` : `${h} ч`) : `${m} мин`;
+      return `<span style="color:#93c5fd;white-space:nowrap;">⏱ ${txt}${boosted ? ' ⚡' : ''}</span>`;
+    }
+
     async function searchPlayer() {
       const clean = (document.getElementById('playerInput').value || '').trim().replace(/[^A-Za-z0-9_]/g, '');
       if (!clean) return;
@@ -1032,7 +1044,7 @@
       box.style.display = 'block';
       title.textContent = `⏳ Поиск ${clean} в базе WotStat...`;
       body.innerHTML = '';
-      const sql = `SELECT playerName, toUnixTimestamp(dateTime) AS ts, isRecipe, \`ingredients.tag\` AS ing_tags, \`ingredients.amount\` AS ing_amounts, credits, gold, crystal, freeXP, equipCoin, premium, premiumPlus, lootboxFragments, \`lootboxes.tag\` AS lb_tags, \`lootboxes.count\` AS lb_counts, addedVehicles, \`crewBooks.tag\` AS book_tags, \`crewBooks.count\` AS book_counts, \`items.tag\` AS item_tags, \`items.count\` AS item_counts, \`boosters.tag\` AS booster_tags, \`boosters.count\` AS booster_counts, \`equip.tag\` AS equip_tags, \`equip.count\` AS equip_counts, \`customizations.tag\` AS cust_tags, \`customizations.count\` AS cust_counts FROM WOT.Event_OnRaccoonRaidReward WHERE region='RU' AND lower(playerName)=lower('${clean}') ORDER BY dateTime DESC LIMIT 100`;
+      const sql = `SELECT playerName, toUnixTimestamp(dateTime) AS ts, durationSeconds, wasBoosted, isRecipe, \`ingredients.tag\` AS ing_tags, \`ingredients.amount\` AS ing_amounts, credits, gold, crystal, freeXP, equipCoin, premium, premiumPlus, lootboxFragments, \`lootboxes.tag\` AS lb_tags, \`lootboxes.count\` AS lb_counts, addedVehicles, \`crewBooks.tag\` AS book_tags, \`crewBooks.count\` AS book_counts, \`items.tag\` AS item_tags, \`items.count\` AS item_counts, \`boosters.tag\` AS booster_tags, \`boosters.count\` AS booster_counts, \`equip.tag\` AS equip_tags, \`equip.count\` AS equip_counts, \`customizations.tag\` AS cust_tags, \`customizations.count\` AS cust_counts FROM WOT.Event_OnRaccoonRaidReward WHERE region='RU' AND lower(playerName)=lower('${clean}') ORDER BY dateTime DESC LIMIT 100`;
       try {
         const res = await fetch('https://ru.wotstat.info/api/db/?user=public&database=WOT&default_format=JSON', {
           method: 'POST',
@@ -1044,7 +1056,7 @@
           ? `👤 ${rows[0].playerName || clean} — найдено походов: ${rows.length}`
           : `👤 ${clean} — не найден в базе WotStat`;
         if (!rows.length) {
-          body.innerHTML = `<tr><td colspan="4" class="empty">Нет данных (игрок не использует мод WotStat или не отправлял походы)</td></tr>`;
+          body.innerHTML = `<tr><td colspan="5" class="empty">Нет данных (игрок не использует мод WotStat или не отправлял походы)</td></tr>`;
           renderPlayerSummary([]);
           return;
         }
@@ -1071,10 +1083,10 @@
           (r.booster_tags || []).forEach((t, i) => rews.push(`${labelTag(t)} ×${(r.booster_counts || [])[i]}`));
           (r.equip_tags || []).forEach((t, i) => rews.push(`${labelTag(t)} ×${(r.equip_counts || [])[i]}`));
           (r.cust_tags || []).forEach((t, i) => rews.push(`${labelTag(t)} ×${(r.cust_counts || [])[i]}`));
-          const tp = r.isRecipe === 'true'
+          const tp = r._isSrv
             ? `<span class="pill" style="border-color:#22c55e55;color:#4ade80;background:#22c55e18;">Серверный</span>`
             : `<span class="pill" style="border-color:#a855f755;color:#c084fc;background:#a855f718;">Случайный</span>`;
-          return `<tr><td style="white-space:nowrap;color:var(--muted);">${esc(dt)}</td><td>${tp}</td><td>${formatIngredientsHtml(ingsStr)}</td><td>${formatRewardsHtml(rews.join(', ') || '—')}</td></tr>`;
+          return `<tr><td style="white-space:nowrap;color:var(--muted);">${esc(dt)}</td><td>${tp}</td><td>${formatIngredientsHtml(ingsStr)}</td><td>${fmtDur(r.durationSeconds, r.wasBoosted)}</td><td>${formatRewardsHtml(rews.join(', ') || '—')}</td></tr>`;
         }).join('');
       } catch (e) {
         title.textContent = 'Ошибка запроса к WotStat';
