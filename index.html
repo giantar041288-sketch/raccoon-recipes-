@@ -293,6 +293,27 @@
       display: none;
     }
     .btn-clear-nick:hover { background: #ef4444; color: #fff; border-color: #ef4444; }
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .kpi {
+      background: #111827;
+      border: 1px solid #1e293b;
+      border-top: 2px solid var(--acc, #38bdf8);
+      border-radius: 10px;
+      padding: 9px 11px;
+    }
+    .kpi-lbl { font-size: 10.5px; color: #94a3b8; text-transform: uppercase; letter-spacing: .04em; font-weight: 700; }
+    .kpi-val { font-size: 19px; font-weight: 800; margin: 3px 0; color: #e2e8f0; }
+    .kpi-val.pos { color: #4ade80; }
+    .kpi-val.neg { color: #f87171; }
+    .kpi-val.purple { color: #c084fc; }
+    .kpi-sub { font-size: 11px; color: #94a3b8; }
+    .kpi-sub .pos { color: #4ade80; }
+    .kpi-sub .neg { color: #f87171; }
   </style>
 </head>
 <body>
@@ -801,12 +822,16 @@
       rammerBattleBooster: 'Предбоевое ТО', smoothDrivingBattleBooster: 'Плавный ход',
       smoothTurretBattleBooster: 'Плавный поворот башни', virtuosoBattleBooster: 'Тонкости работы КПП',
       enhancedAimDrivesBattleBooster: 'Асбестовая обмотка', improvedConfigurationBattleBooster: 'Повышенная надёжность',
+      additInvisibilityDeviceBattleBooster: 'Малошумная выхлопная система', turbochargerBattleBooster: 'Турбонагнетатель',
       xpDirectivesBattleBooster1: 'Данные аэрофотосъёмки, тип 1', creditsDirectivesBattleBooster1: 'Доплата за выслугу, тип 1',
       comboXpDirectivesBattleBooster1: 'Руководство по тактике, тип 1', xpDirectivesBattleBooster2: 'Данные аэрофотосъёмки, тип 2',
       creditsDirectivesBattleBooster2: 'Доплата за выслугу, тип 2', comboXpDirectivesBattleBooster2: 'Руководство по тактике, тип 2',
       modernizedAimDrivesAimingStabilizer1: 'Система управления огнём Т1', modernizedDamageVentilation1: 'Расточка каморы Т1',
       modernizedExtraHealthReserveAntifragmentationLining1: 'Комплекс улучшения выживаемости Т1',
       modernizedTankRammerSights1: 'Многозубая каретка досылателя Т1', modernizedTurbochargerRotationMechanism1: 'Система повышения мобильности Т1',
+      modernizedAimDrivesAimingStabilizer2: 'Система управления огнём Т2', modernizedDamageVentilation2: 'Расточка каморы Т2',
+      modernizedExtraHealthReserveAntifragmentationLining2: 'Комплекс улучшения выживаемости Т2',
+      modernizedTankRammerSights2: 'Многозубая каретка досылателя Т2', modernizedTurbochargerRotationMechanism2: 'Система повышения мобильности Т2',
       ny_2027_big: 'Новогодний контейнер', ny27_big: 'Новогодний контейнер',
       ny_2027_legendary: 'Легендарный контейнер', ny_2027_arsenal: 'Контейнер «Арсенал»',
     };
@@ -851,13 +876,15 @@
     function renderPlayerSummary(rows) {
       const box = document.getElementById('playerSummary');
       if (!rows.length) { box.style.display = 'none'; return; }
-      const spentCur = { credits: 0, gold: 0, crystal: 0, freeXP: 0, equipCoin: 0 };
-      const gainedCur = { credits: 0, gold: 0, crystal: 0, freeXP: 0, equipCoin: 0, premium: 0 };
+      const spentCur = { credits: 0, gold: 0, crystal: 0, freeXP: 0 };
+      const gainedCur = { credits: 0, gold: 0, crystal: 0, freeXP: 0, premium: 0 };
       const spentItems = new Map();
       const gainedItems = new Map();
       let spentVal = 0, gainedVal = 0;
+      let srvRaids = 0, rndRaids = 0, lbCnt = 0, fragCnt = 0;
 
       for (const r of rows) {
+        if (r.isRecipe === 'true') srvRaids++; else rndRaids++;
         (r.ing_tags || []).forEach((t, i) => {
           const amt = Number((r.ing_amounts || [])[i] || 0);
           spentVal += estimateItemSilver(t, amt);
@@ -871,21 +898,25 @@
         gainedCur.gold += Number(r.gold || 0);
         gainedCur.crystal += Number(r.crystal || 0);
         gainedCur.freeXP += Number(r.freeXP || 0);
-        gainedCur.equipCoin += Number(r.equipCoin || 0);
         gainedCur.premium += Number(r.premium || 0) + Number(r.premiumPlus || 0);
+        if (r.equipCoin) gainedItems.set('Компоненты', (gainedItems.get('Компоненты') || 0) + Number(r.equipCoin));
 
         gainedVal += Number(r.credits || 0) + Number(r.gold || 0) * 400 + Number(r.crystal || 0) * 2000 + Number(r.freeXP || 0) * 16 + Number(r.equipCoin || 0) * 400;
         gainedVal += (Number(r.premium || 0) + Number(r.premiumPlus || 0)) * 100000;
         gainedVal += Number(r.lootboxFragments || 0) * 100000;
-        if (r.lootboxFragments) gainedItems.set('Фрагмент', (gainedItems.get('Фрагмент') || 0) + Number(r.lootboxFragments));
+        if (r.lootboxFragments) {
+          gainedItems.set('Фрагмент', (gainedItems.get('Фрагмент') || 0) + Number(r.lootboxFragments));
+          fragCnt += Number(r.lootboxFragments);
+        }
 
-        const addArr = (tags, cnts) => (tags || []).forEach((t, i) => {
+        const addArr = (tags, cnts, isLb = false) => (tags || []).forEach((t, i) => {
           const c = Number((cnts || [])[i] || 0);
+          if (isLb) lbCnt += c;
           gainedVal += estimateItemSilver(t, c);
           const lbl = labelTag(t);
           gainedItems.set(lbl, (gainedItems.get(lbl) || 0) + c);
         });
-        addArr(r.lb_tags, r.lb_counts);
+        addArr(r.lb_tags, r.lb_counts, true);
         addArr(r.book_tags, r.book_counts);
         addArr(r.item_tags, r.item_counts);
         addArr(r.booster_tags, r.booster_counts);
@@ -929,20 +960,60 @@
       else if (roi > -25) { verdict = `⚠️ Небольшой минус (${roi}%)`; vColor = '#fbbf24'; }
       else { verdict = `⛔ Ушёл в минус (${roi}%)`; vColor = '#f87171'; }
 
+      const netCls = (v) => v > 0 ? 'pos' : (v < 0 ? 'neg' : '');
+      const fmtSigned = (v) => (v > 0 ? '+' : '') + fmtInt(v);
+      const netCr = gainedCur.credits - spentCur.credits;
+      const netAu = gainedCur.gold - spentCur.gold;
+      const netBo = gainedCur.crystal - spentCur.crystal;
+      const netXp = gainedCur.freeXP - spentCur.freeXP;
+      const kpiHtml = `
+        <div class="kpi-grid">
+          <div class="kpi" style="--acc:#a855f7">
+            <div class="kpi-lbl">Походы Енота</div>
+            <div class="kpi-val purple">${rows.length} шт.</div>
+            <div class="kpi-sub">Верняки: <strong>${srvRaids}</strong> • Случайные: <strong>${rndRaids}</strong></div>
+          </div>
+          <div class="kpi" style="--acc:#22c55e">
+            <div class="kpi-lbl">Серебро (Чистый итог)</div>
+            <div class="kpi-val ${netCls(netCr)}">${fmtSigned(netCr)}</div>
+            <div class="kpi-sub">Пришло: <strong class="pos">+${fmtInt(gainedCur.credits)}</strong> • Вложено: <strong class="neg">-${fmtInt(spentCur.credits)}</strong></div>
+          </div>
+          <div class="kpi" style="--acc:#f0b429">
+            <div class="kpi-lbl">Золото (Чистый итог)</div>
+            <div class="kpi-val ${netCls(netAu)}">${fmtSigned(netAu)}</div>
+            <div class="kpi-sub">Пришло: <strong class="pos">+${fmtInt(gainedCur.gold)}</strong> • Вложено: <strong class="neg">-${fmtInt(spentCur.gold)}</strong></div>
+          </div>
+          <div class="kpi" style="--acc:#c084fc">
+            <div class="kpi-lbl">Боны (Чистый итог)</div>
+            <div class="kpi-val ${netCls(netBo)}">${fmtSigned(netBo)}</div>
+            <div class="kpi-sub">Пришло: <strong class="pos">+${fmtInt(gainedCur.crystal)}</strong> • Вложено: <strong class="neg">-${fmtInt(spentCur.crystal)}</strong></div>
+          </div>
+          <div class="kpi" style="--acc:#38bdf8">
+            <div class="kpi-lbl">Свободный опыт (Итог)</div>
+            <div class="kpi-val ${netCls(netXp)}">${fmtSigned(netXp)}</div>
+            <div class="kpi-sub">Пришло: <strong class="pos">+${fmtInt(gainedCur.freeXP)}</strong> • Вложено: <strong class="neg">-${fmtInt(spentCur.freeXP)}</strong></div>
+          </div>
+          <div class="kpi" style="--acc:#fb923c">
+            <div class="kpi-lbl">Коробки и Прем</div>
+            <div class="kpi-val" style="color:#fb923c">${lbCnt} кор. <span style="font-size:14px;color:#38bdf8">+${gainedCur.premium} дн.</span></div>
+            <div class="kpi-sub">Осколки: <strong>+${fragCnt}</strong></div>
+          </div>
+        </div>
+      `;
+
       box.style.display = 'block';
-      box.innerHTML = `
+      box.innerHTML = kpiHtml + `
         <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px;">
           <div style="background:#111827;border:1px solid #1e293b;border-radius:8px;padding:8px 10px;">
-            <div style="color:#f87171;font-weight:700;margin-bottom:4px;">📤 Вложено (расход):</div>
-            <div style="color:#cbd5e1;line-height:1.5;">${spentList.join(' • ') || '—'}</div>
+            <div style="color:#f87171;font-weight:700;margin-bottom:5px;">📦 Второстепенные ресурсы — Вложено:</div>
+            <div style="display:flex;flex-wrap:wrap;gap:5px;">${Array.from(spentItems.entries()).map(([k, v]) => `<span class="ing-chip" style="border-color:#f8717144;"><span>${esc(k)}</span><span class="ing-qty">×${fmtInt(v)}</span></span>`).join('') || '<span style="color:#64748b;">—</span>'}</div>
           </div>
           <div style="background:#111827;border:1px solid #1e293b;border-radius:8px;padding:8px 10px;">
-            <div style="color:#4ade80;font-weight:700;margin-bottom:4px;">📥 Получено (доход):</div>
-            <div style="color:#cbd5e1;line-height:1.5;">${gainedList.join(' • ') || '—'}</div>
+            <div style="color:#4ade80;font-weight:700;margin-bottom:5px;">🎁 Второстепенные ресурсы — Получено:</div>
+            <div style="display:flex;flex-wrap:wrap;gap:5px;">${Array.from(gainedItems.entries()).map(([k, v]) => `<span class="ing-chip" style="border-color:#4ade8044;"><span>${esc(k)}</span><span style="color:#4ade80;font-weight:700;">×${fmtInt(v)}</span></span>`).join('') || '<span style="color:#64748b;">—</span>'}</div>
           </div>
           <div style="background:#111827;border:1px solid #1e293b;border-radius:8px;padding:8px 10px;">
-            <div style="color:#38bdf8;font-weight:700;margin-bottom:4px;">📊 Итог и оценка эффективности:</div>
-            <div style="line-height:1.5;margin-bottom:4px;">${netParts.join(' • ') || 'Без изменений по валютам'}</div>
+            <div style="color:#38bdf8;font-weight:700;margin-bottom:5px;">📊 Оценка эффективности:</div>
             <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
               <span class="pill" style="border-color:${vColor}55;color:${vColor};background:${vColor}18;">${verdict}</span>
               <span style="color:#94a3b8;font-size:11.5px;">Баланс в сер.: <b style="color:${profit >= 0 ? '#4ade80' : '#f87171'};">${fmtShortSil(profit)}</b></span>
