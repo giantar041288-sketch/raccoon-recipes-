@@ -226,8 +226,8 @@
         <div class="controls">
           <div class="tab-row" id="riskTabs">
             <button class="tab" data-risk="100">100% верняки</button>
-            <button class="tab active-cyan" data-risk="70">≥ 70%</button>
-            <button class="tab" data-risk="50">≥ 50%</button>
+            <button class="tab active-cyan" data-risk="75">75–99%</button>
+            <button class="tab" data-risk="50">50–74%</button>
           </div>
           <button class="tab active-cyan" id="btnHideServer">🚫 Без серверных</button>
           <button class="tab active-gold" id="btnGroup">🧩 Группировать рецепты</button>
@@ -303,7 +303,7 @@
     const state = {
       raw: null,
       goal: localStorage.getItem('rw_goal') || 'all',
-      risk: Number(localStorage.getItem('rw_risk') || 70) || 70,
+      risk: (() => { const v = Number(localStorage.getItem('rw_risk') || 75); return v === 70 ? 75 : (v || 75); })(),
       hideServer: localStorage.getItem('rw_hide_server') !== '0',
       groupSimilar: localStorage.getItem('rw_group') !== '0',
       query: '',
@@ -498,12 +498,16 @@
 
       renderSlots();
 
-      let pool = (data.recipes || []).filter(r =>
-        (!state.hideServer || !r.is_server) &&
-        (r.chance >= state.risk || (!state.hideServer && r.is_server)) &&
-        (r.total_raids >= 3 || (!state.hideServer && r.is_server)) &&
-        matchesSlots(r)
-      );
+      let pool = (data.recipes || []).filter(r => {
+        if (state.hideServer && r.is_server) return false;
+        if (r.total_raids < 3 && (state.hideServer || !r.is_server)) return false;
+        if (!matchesSlots(r)) return false;
+        if (!state.hideServer && r.is_server && state.risk === 100) return true;
+        if (state.risk === 100) return r.chance >= 99.9;
+        if (state.risk === 75) return r.chance >= 75 && r.chance < 99.9;
+        if (state.risk === 50) return r.chance >= 50 && r.chance < 75;
+        return r.chance >= state.risk;
+      });
       if (state.groupSimilar) pool = groupByIngredients(pool);
 
       const q = state.query.trim().toLowerCase();
@@ -575,7 +579,7 @@
 
     document.querySelectorAll('#riskTabs [data-risk]').forEach(b => {
       b.onclick = () => {
-        state.risk = Number(b.dataset.risk) || 70;
+        state.risk = Number(b.dataset.risk) || 75;
         localStorage.setItem('rw_risk', String(state.risk));
         render();
       };
