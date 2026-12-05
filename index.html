@@ -107,6 +107,112 @@
       white-space: nowrap;
     }
     .empty { text-align: center; color: var(--muted); padding: 28px; }
+    .slots-bar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin: 10px 0 12px;
+      padding: 10px 12px;
+      background: #0f172a;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+    }
+    .slots-label { font-size: 12px; color: var(--muted); font-weight: 600; margin-right: 4px; }
+    .slot-box {
+      position: relative;
+      min-width: 155px;
+      height: 54px;
+      padding: 6px 26px 6px 10px;
+      border-radius: 10px;
+      border: 1.5px dashed #475569;
+      background: #111827;
+      color: var(--muted);
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      cursor: pointer;
+      transition: .15s;
+      user-select: none;
+    }
+    .slot-box:hover { border-color: var(--gold); color: var(--text); }
+    .slot-box.filled {
+      border-style: solid;
+      border-color: var(--gold);
+      background: rgba(251,191,36,.08);
+      color: var(--text);
+    }
+    .slot-box.reward-filled {
+      border-style: solid;
+      border-color: var(--cyan);
+      background: rgba(34,211,238,.08);
+      color: var(--text);
+    }
+    .slot-plus { font-size: 20px; font-weight: 700; text-align: center; width: 100%; padding-left: 16px; }
+    .slot-name { font-size: 12px; font-weight: 600; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 170px; }
+    .slot-qty { font-size: 11px; color: var(--gold); margin-top: 2px; }
+    .slot-clear {
+      position: absolute;
+      right: 6px;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      border: none;
+      background: #334155;
+      color: #e2e8f0;
+      font-size: 11px;
+      line-height: 18px;
+      text-align: center;
+      cursor: pointer;
+      padding: 0;
+    }
+    .slot-clear:hover { background: #ef4444; color: #fff; }
+    .slot-op { font-size: 18px; font-weight: 700; color: var(--muted); }
+    .modal-bg {
+      position: fixed;
+      inset: 0;
+      background: rgba(2,6,23,.75);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 999;
+      padding: 16px;
+    }
+    .modal-bg.open { display: flex; }
+    .modal {
+      width: 100%;
+      max-width: 540px;
+      max-height: 82vh;
+      background: #111827;
+      border: 1px solid #334155;
+      border-radius: 14px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .modal-head { display: flex; justify-content: space-between; align-items: center; }
+    .modal-list { overflow-y: auto; display: flex; flex-direction: column; gap: 6px; max-height: 58vh; }
+    .pick-item {
+      background: #0f172a;
+      border: 1px solid #1e293b;
+      border-radius: 8px;
+      padding: 8px 10px;
+    }
+    .pick-title { font-size: 13px; font-weight: 600; color: #e2e8f0; margin-bottom: 6px; }
+    .pick-qtys { display: flex; flex-wrap: wrap; gap: 5px; }
+    .qty-btn {
+      background: #1e293b;
+      color: #cbd5e1;
+      border: 1px solid #334155;
+      border-radius: 6px;
+      padding: 3px 8px;
+      font-size: 11.5px;
+      cursor: pointer;
+    }
+    .qty-btn:hover { border-color: var(--gold); color: var(--gold); }
   </style>
 </head>
 <body>
@@ -127,6 +233,18 @@
           <button class="tab active-gold" id="btnGroup">🧩 Группировать рецепты</button>
           <button class="btn" id="btnRefresh">↻ Обновить</button>
         </div>
+      </div>
+
+      <div class="slots-bar">
+        <span class="slots-label">Фильтры:</span>
+        <div class="slot-box" id="slot0"></div>
+        <span class="slot-op">+</span>
+        <div class="slot-box" id="slot1"></div>
+        <span class="slot-op">+</span>
+        <div class="slot-box" id="slot2"></div>
+        <span class="slot-op">=</span>
+        <div class="slot-box" id="slotReward"></div>
+        <button class="btn" id="btnClearSlots" style="margin-left:auto;display:none;">✕ Сбросить</button>
       </div>
 
       <div class="tab-row" id="goalTabs"></div>
@@ -170,6 +288,17 @@
     </div>
   </div>
 
+  <div class="modal-bg" id="pickerModal">
+    <div class="modal">
+      <div class="modal-head">
+        <span id="pickerTitle" style="font-size:14px;font-weight:700;">Выберите ингредиент</span>
+        <button class="btn" id="btnClosePicker" style="padding:4px 9px;">✕</button>
+      </div>
+      <input class="search" id="pickerSearch" type="text" placeholder="Поиск ингредиента (например: опыт, брошюра, резерв, золото)..." />
+      <div class="modal-list" id="pickerList"></div>
+    </div>
+  </div>
+
   <script>
     const state = {
       raw: null,
@@ -178,10 +307,151 @@
       hideServer: localStorage.getItem('rw_hide_server') !== '0',
       groupSimilar: localStorage.getItem('rw_group') !== '0',
       query: '',
+      slots: [null, null, null], // { tag, label, qty: number|null }
+      activeSlotIdx: 0,
+      catalog: [],
     };
 
     const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
     const fmtInt = (n) => Number(n || 0).toLocaleString('ru-RU');
+
+    function parseIngPairs(r) {
+      if (r._pairs) return r._pairs;
+      const keys = (r.ing_key || '').split('|').filter(Boolean);
+      const names = (r.ingredients || '').split(' + ');
+      const pairs = keys.map((k, idx) => {
+        const lastColon = k.lastIndexOf(':');
+        const tag = lastColon > -1 ? k.slice(0, lastColon) : k;
+        const qty = lastColon > -1 ? Number(k.slice(lastColon + 1)) : 0;
+        let label = (names[idx] || tag).replace(/\s*[×x]?\d[\d\s]*$/i, '').trim() || tag;
+        return { tag, qty, label };
+      });
+      r._pairs = pairs;
+      return pairs;
+    }
+
+    function buildIngredientCatalog(recipes) {
+      const map = new Map();
+      for (const r of recipes) {
+        for (const p of parseIngPairs(r)) {
+          if (!map.has(p.tag)) map.set(p.tag, { tag: p.tag, label: p.label, qtys: new Set(), count: 0 });
+          const entry = map.get(p.tag);
+          if (p.label && p.label.length > entry.label.length && !entry.label.includes(' ')) entry.label = p.label;
+          if (p.qty > 0) entry.qtys.add(p.qty);
+          entry.count++;
+        }
+      }
+      return Array.from(map.values())
+        .map(x => ({ ...x, qtys: Array.from(x.qtys).sort((a, b) => a - b) }))
+        .sort((a, b) => b.count - a.count);
+    }
+
+    function matchesSlots(r) {
+      const active = state.slots.filter(Boolean);
+      if (!active.length) return true;
+      const avail = parseIngPairs(r).map(p => ({ ...p, used: false }));
+      // Match exact-qty slots first, then any-qty slots
+      const ordered = [...active].sort((a, b) => (b.qty ? 1 : 0) - (a.qty ? 1 : 0));
+      for (const s of ordered) {
+        const idx = avail.findIndex(p => !p.used && p.tag === s.tag && (s.qty === null || p.qty === s.qty));
+        if (idx === -1) return false;
+        avail[idx].used = true;
+      }
+      return true;
+    }
+
+    function renderSlots() {
+      const hasAny = state.slots.some(Boolean) || state.goal !== 'all';
+      document.getElementById('btnClearSlots').style.display = hasAny ? 'inline-block' : 'none';
+      for (let i = 0; i < 3; i++) {
+        const el = document.getElementById(`slot${i}`);
+        const s = state.slots[i];
+        if (!s) {
+          el.className = 'slot-box';
+          el.innerHTML = `<span class="slot-plus">+</span>`;
+        } else {
+          el.className = 'slot-box filled';
+          const qtyTxt = s.qty === null ? 'Любое кол-во' : `×${fmtInt(s.qty)}`;
+          el.innerHTML = `<span class="slot-name" title="${esc(s.label)}">${esc(s.label)}</span><span class="slot-qty">${esc(qtyTxt)}</span><button class="slot-clear" data-clear="${i}" title="Убрать">✕</button>`;
+        }
+      }
+      const rEl = document.getElementById('slotReward');
+      const goals = (state.raw && state.raw.goals) || [];
+      const g = goals.find(x => x.key === state.goal);
+      if (!g) {
+        rEl.className = 'slot-box';
+        rEl.innerHTML = `<span class="slot-plus">+</span>`;
+      } else {
+        rEl.className = 'slot-box reward-filled';
+        rEl.innerHTML = `<span class="slot-name">${esc(g.icon)} ${esc(g.name)}</span><span class="slot-qty" style="color:var(--cyan);">Награда</span><button class="slot-clear" data-clear="reward" title="Сбросить">✕</button>`;
+      }
+    }
+
+    function openPicker(idx) {
+      state.activeSlotIdx = idx;
+      const modal = document.getElementById('pickerModal');
+      const search = document.getElementById('pickerSearch');
+      const title = document.getElementById('pickerTitle');
+      if (idx === 'reward') {
+        title.textContent = 'Выберите желаемую награду';
+        search.style.display = 'none';
+        renderRewardPicker();
+      } else {
+        title.textContent = `Выберите ингредиент (слот ${idx + 1})`;
+        search.style.display = 'block';
+        search.value = '';
+        renderIngredientPicker('');
+        setTimeout(() => search.focus(), 30);
+      }
+      modal.classList.add('open');
+    }
+
+    function renderRewardPicker() {
+      const list = document.getElementById('pickerList');
+      const goals = (state.raw && state.raw.goals) || [];
+      const btns = [{ key: 'all', icon: '🎯', name: 'Любая награда' }, ...goals];
+      list.innerHTML = btns.map(g => `
+        <div class="pick-item" style="cursor:pointer;display:flex;align-items:center;gap:8px;" data-pick-goal="${esc(g.key)}">
+          <span style="font-size:18px;">${esc(g.icon)}</span>
+          <span style="font-size:13px;font-weight:600;">${esc(g.name)}</span>
+        </div>
+      `).join('');
+      list.querySelectorAll('[data-pick-goal]').forEach(el => {
+        el.onclick = () => {
+          state.goal = el.dataset.pickGoal;
+          localStorage.setItem('rw_goal', state.goal);
+          document.getElementById('pickerModal').classList.remove('open');
+          render();
+        };
+      });
+    }
+
+    function renderIngredientPicker(q) {
+      const list = document.getElementById('pickerList');
+      const ql = q.trim().toLowerCase();
+      const items = state.catalog.filter(it => !ql || it.label.toLowerCase().includes(ql) || it.tag.toLowerCase().includes(ql)).slice(0, 50);
+      if (!items.length) {
+        list.innerHTML = `<div class="empty">Ничего не найдено</div>`;
+        return;
+      }
+      list.innerHTML = items.map(it => `
+        <div class="pick-item">
+          <div class="pick-title">${esc(it.label)}</div>
+          <div class="pick-qtys">
+            <button class="qty-btn" data-tag="${esc(it.tag)}" data-label="${esc(it.label)}" data-qty="">Любое</button>
+            ${it.qtys.slice(0, 10).map(qty => `<button class="qty-btn" data-tag="${esc(it.tag)}" data-label="${esc(it.label)}" data-qty="${qty}">${fmtInt(qty)}</button>`).join('')}
+          </div>
+        </div>
+      `).join('');
+      list.querySelectorAll('.qty-btn').forEach(btn => {
+        btn.onclick = () => {
+          const qty = btn.dataset.qty === '' ? null : Number(btn.dataset.qty);
+          state.slots[state.activeSlotIdx] = { tag: btn.dataset.tag, label: btn.dataset.label, qty };
+          document.getElementById('pickerModal').classList.remove('open');
+          render();
+        };
+      });
+    }
 
     function groupByIngredients(list) {
       const buckets = new Map();
@@ -226,10 +496,13 @@
       document.getElementById('btnHideServer').classList.toggle('active-cyan', state.hideServer);
       document.getElementById('btnGroup').classList.toggle('active-gold', state.groupSimilar);
 
+      renderSlots();
+
       let pool = (data.recipes || []).filter(r =>
         (!state.hideServer || !r.is_server) &&
         (r.chance >= state.risk || (!state.hideServer && r.is_server)) &&
-        (r.total_raids >= 3 || (!state.hideServer && r.is_server))
+        (r.total_raids >= 3 || (!state.hideServer && r.is_server)) &&
+        matchesSlots(r)
       );
       if (state.groupSimilar) pool = groupByIngredients(pool);
 
@@ -293,6 +566,7 @@
         const res = await fetch('./data/recipes.json' + (bust ? `?t=${Date.now()}` : ''));
         if (!res.ok) throw new Error(res.statusText);
         state.raw = await res.json();
+        state.catalog = buildIngredientCatalog(state.raw.recipes || []);
         render();
       } catch (e) {
         document.getElementById('statsSub').textContent = 'Ошибка загрузки data/recipes.json';
@@ -374,6 +648,37 @@
     document.getElementById('btnPlayerSearch').onclick = searchPlayer;
     document.getElementById('playerInput').onkeydown = (e) => { if (e.key === 'Enter') searchPlayer(); };
     document.getElementById('btnClosePlayer').onclick = () => { document.getElementById('playerBox').style.display = 'none'; };
+
+    for (let i = 0; i < 3; i++) {
+      document.getElementById(`slot${i}`).onclick = (e) => {
+        if (e.target && e.target.dataset.clear !== undefined) {
+          state.slots[i] = null;
+          render();
+          return;
+        }
+        openPicker(i);
+      };
+    }
+    document.getElementById('slotReward').onclick = (e) => {
+      if (e.target && e.target.dataset.clear === 'reward') {
+        state.goal = 'all';
+        localStorage.setItem('rw_goal', 'all');
+        render();
+        return;
+      }
+      openPicker('reward');
+    };
+    document.getElementById('btnClearSlots').onclick = () => {
+      state.slots = [null, null, null];
+      state.goal = 'all';
+      localStorage.setItem('rw_goal', 'all');
+      render();
+    };
+    document.getElementById('btnClosePicker').onclick = () => document.getElementById('pickerModal').classList.remove('open');
+    document.getElementById('pickerModal').onclick = (e) => {
+      if (e.target.id === 'pickerModal') document.getElementById('pickerModal').classList.remove('open');
+    };
+    document.getElementById('pickerSearch').oninput = (e) => renderIngredientPicker(e.target.value);
 
     loadData(false);
   </script>
