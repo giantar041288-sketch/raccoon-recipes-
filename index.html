@@ -766,15 +766,96 @@
       }).join('');
     }
 
+    async function fetchLiveWotStatIntoState() {
+      if (!state.raw || !state.raw.recipes) return false;
+      const sql = `SELECT outcomes.ingredients AS ingredients, outcomes.rewards AS rewards, outcomeRaids, sum(outcomeRaids) OVER (PARTITION BY outcomes.ingredients) AS totalRaids, isServerRecipe, wsRecipeId FROM (SELECT ingredients, rewards, countMerge(raidCount) AS outcomeRaids, max(toUInt8(isRecipe = 'true')) AS isServerRecipe, any(toString(recipeId)) AS wsRecipeId FROM WOT.RaccoonRecipeOutcomes WHERE region = 'RU' AND season = 'ny27' AND length(ingredients) = 3 GROUP BY ingredients, rewards) AS outcomes WHERE isServerRecipe = 1 OR outcomeRaids >= 2`;
+      try {
+        const res = await fetch('https://ru.wotstat.info/api/db/?user=public&database=WOT&default_format=JSON', {
+          method: 'POST',
+          body: sql,
+        });
+        if (!res.ok) return false;
+        const json = await res.json();
+        const wsRows = json.data || [];
+        if (!wsRows.length) return false;
+
+        const map = new Map();
+        for (const r of state.raw.recipes) {
+          map.set(`${r.goal}|${r.ing_key}`, r);
+        }
+        const srvSet = new Set();
+        for (const r of wsRows) {
+          const ings = r.ingredients || [];
+          const rews = r.rewards || [];
+          const pairs = ings.map(i => [String(i.tag || '').replace(/_common$/, ''), Math.round(Number(i.amount || 0))]).sort((a, b) => a[0].localeCompare(b[0]) || (a[1] - b[1]));
+          const ingKey = pairs.map(([t, q]) => `${t}:${q}`).join('|');
+          const isSrv = Boolean(r.isServerRecipe);
+          if (isSrv) srvSet.add(ingKey);
+          let gkey = null;
+          for (const rw of rews) {
+            if (rw.kind === 'lootbox') { gkey = 'lootbox'; break; }
+            if (rw.tag === 'nyLootboxFragment') { gkey = 'fragment'; break; }
+            if (rw.kind === 'currency' && ['gold', 'crystal', 'freeXP', 'credits'].includes(rw.tag)) { gkey = rw.tag; break; }
+            if (rw.kind === 'resource' && ['premium', 'premiumPlus'].includes(rw.tag)) { gkey = 'premium'; break; }
+          }
+          if (!gkey) continue;
+          const mkey = `${gkey}|${ingKey}`;
+          const oRaids = Number(r.outcomeRaids || 0);
+          const tRaids = Math.max(1, Number(r.totalRaids || 1));
+          const ch = Math.round((oRaids / tRaids) * 1000) / 10;
+          const wsId = String(r.wsRecipeId || '').trim();
+          const ex = map.get(mkey);
+          if (ex) {
+            if (!(ex.sources || []).includes('WotStat')) ex.sources = [...(ex.sources || []), 'WotStat'];
+            if (wsId && !ex.ws_recipe_id) ex.ws_recipe_id = wsId;
+            if (isSrv) ex.is_server = true;
+            if ((ex.sources || []).length === 1 && ex.sources[0] === 'WotStat') {
+              ex.chance = ch; ex.raids = oRaids; ex.total_raids = tRaids;
+            } else if (tRaids > ex.total_raids) {
+              ex.total_raids = tRaids;
+            }
+          } else if (isSrv || (ch >= 45 && tRaids >= 3)) {
+            const ingStr = ings.map(i => {
+              const amt = Math.round(Number(i.amount || 0));
+              const lbl = labelTag(i.tag);
+              return amt < 1000 ? `${lbl} ×${fmtInt(amt)}` : `${lbl} ${fmtInt(amt)}`;
+            }).join(' + ');
+            const rewStr = rews.slice(0, 3).map(rw => `${labelTag(rw.tag)} ${fmtInt(Math.round(Number(rw.amount || 0)))}`).join(', ');
+            const item = { goal: gkey, ing_key: ingKey, ws_recipe_id: wsId, ingredients: ingStr, rewards: rewStr, chance: ch, raids: oRaids, total_raids: tRaids, is_server: isSrv, sources: ['WotStat'], source_label: 'WotStat' };
+            state.raw.recipes.push(item);
+            map.set(mkey, item);
+          }
+        }
+        for (const r of state.raw.recipes) {
+          if (srvSet.has(r.ing_key)) r.is_server = true;
+        }
+        state.raw.wotstat = { total_rows: wsRows.length, ok: true };
+        state.raw.updated_ts = Math.floor(Date.now() / 1000);
+        state.catalog = buildIngredientCatalog(state.raw.recipes || []);
+        return true;
+      } catch (e) {
+        return false;
+      }
+    }
+
     async function loadData(bust = false) {
+      const btn = document.getElementById('btnRefresh');
+      if (bust) btn.textContent = '↻ Обновление...';
       try {
         const res = await fetch('./data/recipes.json' + (bust ? `?t=${Date.now()}` : ''));
         if (!res.ok) throw new Error(res.statusText);
         state.raw = await res.json();
         state.catalog = buildIngredientCatalog(state.raw.recipes || []);
         render();
+        const ageSec = Math.floor(Date.now() / 1000) - Number(state.raw.updated_ts || 0);
+        if (bust || ageSec > 900) {
+          const ok = await fetchLiveWotStatIntoState();
+          if (ok) render();
+        }
       } catch (e) {
         document.getElementById('statsSub').textContent = 'Ошибка загрузки data/recipes.json';
+      } finally {
+        btn.textContent = '↻ Обновить';
       }
     }
 
