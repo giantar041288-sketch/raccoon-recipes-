@@ -768,7 +768,7 @@
 
     async function fetchLiveWotStatIntoState() {
       if (!state.raw || !state.raw.recipes) return false;
-      const sql = `SELECT outcomes.ingredients AS ingredients, outcomes.rewards AS rewards, outcomeRaids, sum(outcomeRaids) OVER (PARTITION BY outcomes.ingredients) AS totalRaids, isServerRecipe, wsRecipeId FROM (SELECT ingredients, rewards, countMerge(raidCount) AS outcomeRaids, max(toUInt8(isRecipe = 'true')) AS isServerRecipe, any(toString(recipeId)) AS wsRecipeId FROM WOT.RaccoonRecipeOutcomes WHERE region = 'RU' AND season = 'ny27' AND length(ingredients) = 3 GROUP BY ingredients, rewards) AS outcomes WHERE isServerRecipe = 1 OR outcomeRaids >= 2`;
+      const sql = `SELECT outcomes.ingredients AS ingredients, outcomes.rewards AS rewards, outcomeRaids, sum(outcomeRaids) OVER (PARTITION BY outcomes.ingredients) AS totalRaids, isServerRecipe, wsRecipeId FROM (SELECT ingredients, rewards, countMerge(raidCount) AS outcomeRaids, max(toUInt8(isRecipe = 'true')) AS isServerRecipe, any(toString(recipeId)) AS wsRecipeId FROM WOT.RaccoonRecipeOutcomes WHERE region = 'RU' AND season = 'ny27' AND length(ingredients) = 3 GROUP BY ingredients, rewards) AS outcomes`;
       try {
         const res = await fetch('https://ru.wotstat.info/api/db/?user=public&database=WOT&default_format=JSON', {
           method: 'POST',

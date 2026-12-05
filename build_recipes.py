@@ -216,7 +216,6 @@ def build() -> dict:
         WHERE region = 'RU' AND season = 'ny27' AND length(ingredients) = 3
         GROUP BY ingredients, rewards
     ) AS outcomes
-    WHERE isServerRecipe = 1 OR outcomeRaids >= 2
     """
     ws_rows = _wotstat_query(ws_sql, timeout=20)
     if ws_rows:
