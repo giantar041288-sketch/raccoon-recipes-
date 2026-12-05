@@ -615,6 +615,7 @@
         const rew = items.slice(0, 3).map(it => `${Math.round(it.chance)}% ${it.rewards}`).join(' | ');
         out.push({
           ...p,
+          ws_recipe_id: (items.find(i => i.ws_recipe_id) || {}).ws_recipe_id || '',
           rewards: rew,
           total_raids: Math.max(...items.map(i => i.total_raids)),
           is_server: items.some(i => i.is_server),
@@ -734,11 +735,24 @@
         tbody.innerHTML = `<tr><td colspan="6" class="empty">Нет рецептов по выбранному фильтру</td></tr>`;
         return;
       }
+      function sourceLinksHtml(r) {
+        const srcs = (r.sources && r.sources.length) ? r.sources : String(r.source_label || '').split(/\s*\+\s*/).filter(Boolean);
+        const links = srcs.map(s => {
+          if (s === 'WotStat') {
+            const url = r.ws_recipe_id
+              ? `https://ru.wotstat.info/services/raccoon-recipes?recipe=${encodeURIComponent(r.ws_recipe_id)}&recipe-mode=all`
+              : 'https://ru.wotstat.info/services/raccoon-recipes';
+            return `<a href="${url}" target="_blank" rel="noopener" class="pill" style="border-color:#a855f755;color:#c084fc;background:#a855f718;text-decoration:none;" title="Открыть этот рецепт на WotStat">WotStat ↗</a>`;
+          }
+          const lUrl = `https://lebwa.tv/hub/raccoon-recipes#${encodeURIComponent(r.goal || 'lootbox')}`;
+          return `<a href="${lUrl}" target="_blank" rel="noopener" class="pill" style="border-color:#fb923c55;color:#fb923c;background:#fb923c18;text-decoration:none;" title="Открыть раздел цели на LeBwa">LeBwa ↗</a>`;
+        });
+        return `<div style="display:flex;gap:4px;flex-wrap:wrap;">${links.join('')}</div>`;
+      }
+
       tbody.innerHTML = filtered.map(r => {
         const g = goalMap[r.goal] || { icon: '📦', name: r.goal };
         const chCls = r.chance >= 99.9 ? 'pos' : (r.chance >= 70 ? 'gold' : 'sky');
-        const src = r.source_label || (r.sources || []).join(' + ');
-        const srcColor = src.includes('+') ? '#38bdf8' : (src === 'LeBwa' ? '#fb923c' : '#a855f7');
         return `
           <tr>
             <td style="white-space:nowrap;">${esc(g.icon)} <span style="color:#cbd5e1;">${esc(g.name)}</span></td>
@@ -746,7 +760,7 @@
             <td>${formatRewardsHtml(r.rewards)}</td>
             <td class="num ${chCls}" style="font-weight:700;">${Number(r.chance).toFixed(1)}%</td>
             <td class="num" style="color:var(--muted);">${r.raids}/${r.total_raids}</td>
-            <td><span class="pill" style="border-color:${srcColor}55;color:${srcColor};background:${srcColor}18;">${esc(src)}</span></td>
+            <td>${sourceLinksHtml(r)}</td>
           </tr>
         `;
       }).join('');

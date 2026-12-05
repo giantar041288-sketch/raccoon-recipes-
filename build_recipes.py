@@ -199,14 +199,16 @@ def build() -> dict:
         outcomes.rewards AS rewards,
         outcomeRaids,
         sum(outcomeRaids) OVER (PARTITION BY outcomes.ingredients) AS totalRaids,
-        isServerRecipe
+        isServerRecipe,
+        wsRecipeId
     FROM
     (
         SELECT
             ingredients,
             rewards,
             countMerge(raidCount) AS outcomeRaids,
-            max(toUInt8(isRecipe = 'true')) AS isServerRecipe
+            max(toUInt8(isRecipe = 'true')) AS isServerRecipe,
+            any(toString(recipeId)) AS wsRecipeId
         FROM WOT.RaccoonRecipeOutcomes
         WHERE region = 'RU' AND season = 'ny27' AND length(ingredients) = 3
         GROUP BY ingredients, rewards
@@ -233,9 +235,12 @@ def build() -> dict:
         t_raids = max(1, int(r.get("totalRaids") or 1))
         ch = round(o_raids / t_raids * 100, 1)
 
+        ws_rid = str(r.get("wsRecipeId") or "").strip()
         if mkey in merged:
             if "WotStat" not in merged[mkey]["sources"]:
                 merged[mkey]["sources"].append("WotStat")
+            if ws_rid and not merged[mkey].get("ws_recipe_id"):
+                merged[mkey]["ws_recipe_id"] = ws_rid
             if is_srv:
                 merged[mkey]["is_server"] = True
         else:
@@ -250,6 +255,7 @@ def build() -> dict:
             merged[mkey] = {
                 "goal": gkey,
                 "ing_key": "|".join(f"{t}:{q}" for t, q in key_ings),
+                "ws_recipe_id": ws_rid,
                 "ingredients": ing_str,
                 "rewards": rew_str,
                 "chance": ch,
