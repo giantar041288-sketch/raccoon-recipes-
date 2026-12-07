@@ -470,20 +470,20 @@
       <div class="tbl-wrap">
         <table>
           <thead>
-            <tr>
+            <tr id="clanSortHead">
               <th>Ник / Танк</th>
               <th>Очередь</th>
               <th>Должность</th>
-              <th class="num">WN8</th>
-              <th class="num">X ур. %</th>
-              <th class="num">Бои (Р)</th>
-              <th class="num">Поб</th>
-              <th class="num">Пораж</th>
-              <th class="num">Ср. урон</th>
-              <th class="num">Натанк.</th>
-              <th class="num">Ассист</th>
-              <th class="num">Фраги</th>
-              <th class="num">Полезн.</th>
+              <th class="num" data-clan-sort="wn8" style="cursor:pointer;user-select:none;">WN8 ▾</th>
+              <th class="num" data-clan-sort="t10_wr" style="cursor:pointer;user-select:none;">X ур. % ⇅</th>
+              <th class="num" data-clan-sort="battles" style="cursor:pointer;user-select:none;">Бои (Р) ⇅</th>
+              <th class="num" data-clan-sort="wins" style="cursor:pointer;user-select:none;">Поб ⇅</th>
+              <th class="num" data-clan-sort="losses" style="cursor:pointer;user-select:none;">Пораж ⇅</th>
+              <th class="num" data-clan-sort="dmg" style="cursor:pointer;user-select:none;">Ср. урон ⇅</th>
+              <th class="num" data-clan-sort="blk" style="cursor:pointer;user-select:none;">Натанк. ⇅</th>
+              <th class="num" data-clan-sort="ast" style="cursor:pointer;user-select:none;">Ассист ⇅</th>
+              <th class="num" data-clan-sort="frags" style="cursor:pointer;user-select:none;">Фраги ⇅</th>
+              <th class="num" data-clan-sort="eff" style="cursor:pointer;user-select:none;">Полезн. ⇅</th>
             </tr>
           </thead>
           <tbody id="clanTbody"></tbody>
@@ -1501,6 +1501,8 @@
       dateTo: '',
       queue: 'all',
       search: '',
+      sortBy: 'wn8',
+      sortDir: 'desc',
       expanded: new Set(),
     };
 
@@ -1684,6 +1686,27 @@
         return true;
       });
 
+      const sb = clanState.sortBy;
+      const dir = clanState.sortDir === 'asc' ? 1 : -1;
+      const isReplayCol = !['wn8', 't10_wr'].includes(sb);
+      const getVal = item => (sb === 'wn8' || sb === 't10_wr') ? Number(item.p[sb] || 0) : Number(item.r[sb] || 0);
+      list.sort((a, b) => {
+        if (isReplayCol) {
+          const ha = (a.r.battles || 0) > 0 ? 1 : 0;
+          const hb = (b.r.battles || 0) > 0 ? 1 : 0;
+          if (ha !== hb) return hb - ha;
+        }
+        const diff = getVal(a) - getVal(b);
+        return diff !== 0 ? diff * dir : (b.p.wn8 - a.p.wn8);
+      });
+
+      const sortLabels = { wn8: 'WN8', t10_wr: 'X ур. %', battles: 'Бои (Р)', wins: 'Поб', losses: 'Пораж', dmg: 'Ср. урон', blk: 'Натанк.', ast: 'Ассист', frags: 'Фраги', eff: 'Полезн.' };
+      document.querySelectorAll('#clanSortHead [data-clan-sort]').forEach(th => {
+        const k = th.dataset.clanSort;
+        th.textContent = sortLabels[k] + (k === sb ? (dir === -1 ? ' ▾' : ' ▴') : ' ⇅');
+        th.style.color = k === sb ? '#22d3ee' : '';
+      });
+
       const tbody = document.getElementById('clanTbody');
       if (!list.length) {
         tbody.innerHTML = '<tr><td colspan="13" style="text-align:center;color:#94a3b8;padding:18px;">Нет игроков по фильтру</td></tr>';
@@ -1791,6 +1814,15 @@
       clanState.search = e.target.value || '';
       renderClanTable();
     };
+
+    document.querySelectorAll('#clanSortHead [data-clan-sort]').forEach(th => {
+      th.onclick = () => {
+        const k = th.dataset.clanSort;
+        if (clanState.sortBy === k) clanState.sortDir = clanState.sortDir === 'desc' ? 'asc' : 'desc';
+        else { clanState.sortBy = k; clanState.sortDir = 'desc'; }
+        renderClanTable();
+      };
+    });
 
     function parseReplayBuffer(buf) {
       const dv = new DataView(buf);
