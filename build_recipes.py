@@ -325,7 +325,7 @@ def build() -> dict:
         outcomeRaids,
         totalRaids,
         toUInt8(isMastered) AS isServerRecipe,
-        '' AS wsRecipeId
+        toString(recipeId) AS wsRecipeId
     FROM WOT.RaccoonRecipeOutcomesCombined
     WHERE region = 'RU' AND season = 'ny27' AND length(ingredients) = 3
       AND (isMastered OR (totalRaids >= 3 AND outcomeRaids * 100 >= totalRaids * 45))
