@@ -479,6 +479,7 @@
               <th class="num" data-clan-sort="battles" style="cursor:pointer;user-select:none;">Бои (Р) ⇅</th>
               <th class="num" data-clan-sort="wins" style="cursor:pointer;user-select:none;">Поб ⇅</th>
               <th class="num" data-clan-sort="losses" style="cursor:pointer;user-select:none;">Пораж ⇅</th>
+              <th class="num" data-clan-sort="wr" style="cursor:pointer;user-select:none;">% побед ⇅</th>
               <th class="num" data-clan-sort="dmg" style="cursor:pointer;user-select:none;">Ср. урон ⇅</th>
               <th class="num" data-clan-sort="blk" style="cursor:pointer;user-select:none;">Натанк. ⇅</th>
               <th class="num" data-clan-sort="ast" style="cursor:pointer;user-select:none;">Ассист ⇅</th>
@@ -1606,9 +1607,10 @@
       const mb = { all_clan: 0, skirmish8: 0, skirmish10: 0, advance: 0, globalmap: 0 };
       const overall = {}, byTank = {};
       const fmtS = s => {
-        if (!s || !s.b) return { battles: 0, wins: 0, losses: 0, dmg: 0, blk: 0, ast: 0, frags: 0, eff: 0 };
+        if (!s || !s.b) return { battles: 0, wins: 0, losses: 0, wr: 0, dmg: 0, blk: 0, ast: 0, frags: 0, eff: 0 };
         return {
           battles: s.b, wins: s.wins, losses: s.losses,
+          wr: Number((s.wins / s.b * 100).toFixed(1)),
           dmg: Math.round(s.dmg / s.b), blk: Math.round(s.blk / s.b),
           ast: Math.round(s.ast / s.b), frags: Number((s.frags / s.b).toFixed(1)),
           eff: Math.round((s.dmg + 0.5 * s.blk + 0.7 * s.ast) / s.b),
@@ -1694,7 +1696,7 @@
         return diff !== 0 ? diff * dir : (b.p.wn8 - a.p.wn8);
       });
 
-      const sortLabels = { wn8: 'WN8', t10_wr: 'X ур. %', battles: 'Бои (Р)', wins: 'Поб', losses: 'Пораж', dmg: 'Ср. урон', blk: 'Натанк.', ast: 'Ассист', frags: 'Фраги', eff: 'Полезн.' };
+      const sortLabels = { wn8: 'WN8', t10_wr: 'X ур. %', battles: 'Бои (Р)', wins: 'Поб', losses: 'Пораж', wr: '% побед', dmg: 'Ср. урон', blk: 'Натанк.', ast: 'Ассист', frags: 'Фраги', eff: 'Полезн.' };
       document.querySelectorAll('#clanSortHead [data-clan-sort]').forEach(th => {
         const k = th.dataset.clanSort;
         th.textContent = sortLabels[k] + (k === sb ? (dir === -1 ? ' ▾' : ' ▴') : ' ⇅');
@@ -1703,7 +1705,7 @@
 
       const tbody = document.getElementById('clanTbody');
       if (!list.length) {
-        tbody.innerHTML = '<tr><td colspan="13" style="text-align:center;color:#94a3b8;padding:18px;">Нет игроков по фильтру</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="14" style="text-align:center;color:#94a3b8;padding:18px;">Нет игроков по фильтру</td></tr>';
         return;
       }
 
@@ -1713,6 +1715,7 @@
         const isOpen = hasTanks && clanState.expanded.has(p.nick);
         const arrow = hasTanks ? (isOpen ? '▼ ' : '▶ ') : '<span style="opacity:.35">• </span>';
         const fv = v => (r.battles > 0 ? v : '—');
+        const wrColor = wr => (wr >= 55 ? '#4ade80' : wr >= 48 ? '#facc15' : '#f87171');
 
         html.push(`
           <tr data-clan-nick="${esc(p.nick)}" style="background:${st.bg};cursor:${hasTanks ? 'pointer' : 'default'};">
@@ -1724,6 +1727,7 @@
             <td class="num" style="font-weight:700;">${fv(r.battles)}</td>
             <td class="num" style="color:#4ade80;">${fv(r.wins)}</td>
             <td class="num" style="color:#f87171;">${fv(r.losses)}</td>
+            <td class="num" style="font-weight:600;color:${r.battles > 0 ? wrColor(r.wr) : ''};">${fv(r.wr + '%')}</td>
             <td class="num">${fv(r.dmg)}</td>
             <td class="num">${fv(r.blk)}</td>
             <td class="num">${fv(r.ast)}</td>
@@ -1741,6 +1745,7 @@
                 <td class="num">${t.battles}</td>
                 <td class="num" style="color:#4ade80;">${t.wins}</td>
                 <td class="num" style="color:#f87171;">${t.losses}</td>
+                <td class="num" style="color:${wrColor(t.wr)};">${t.wr}%</td>
                 <td class="num">${t.dmg}</td>
                 <td class="num">${t.blk}</td>
                 <td class="num">${t.ast}</td>
