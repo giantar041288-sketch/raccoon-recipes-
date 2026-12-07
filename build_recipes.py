@@ -16,8 +16,8 @@ BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 OUT_PATH = os.path.join(BASE_DIR, "data", "recipes.json")
 
 WOTSTAT_ENDPOINTS = (
-    "https://ru.wotstat.info/api/db/",
-    "https://mtstat.info/api/db/",
+    "https://ru.wotstat.info/api/db",
+    "https://mtstat.info/api/db",
 )
 
 GOAL_META = [
@@ -90,15 +90,15 @@ def _extract_lebwa_tag(img_path: str, fallback_name: str) -> str:
 
 
 def _wotstat_query(sql: str, timeout: int = 20) -> list[dict]:
+    clean_sql = sql.strip().rstrip(";")
     for base in WOTSTAT_ENDPOINTS:
         url = base + "?" + urllib.parse.urlencode(
-            {"user": "public", "database": "WOT", "default_format": "JSON"}
+            {"user": "public", "database": "WOT", "default_format": "JSON", "query": clean_sql}
         )
         try:
             req = urllib.request.Request(
                 url,
-                data=sql.strip().rstrip(";").encode("utf-8"),
-                method="POST",
+                method="GET",
                 headers={"User-Agent": "RaccoonRecipesWeb/1.0"},
             )
             raw = urllib.request.urlopen(req, timeout=timeout).read().decode("utf-8", "ignore")
@@ -320,24 +320,15 @@ def build() -> dict:
     # 2. WotStat
     ws_sql = """
     SELECT
-        outcomes.ingredients AS ingredients,
-        outcomes.rewards AS rewards,
+        arrayMap(x -> map('kind', x.kind, 'tag', x.tag, 'amount', x.amount), ingredients) AS ingredients,
+        arrayMap(x -> map('kind', x.kind, 'tag', x.tag, 'amount', x.amount), rewards) AS rewards,
         outcomeRaids,
-        sum(outcomeRaids) OVER (PARTITION BY outcomes.ingredients) AS totalRaids,
-        isServerRecipe,
-        wsRecipeId
-    FROM
-    (
-        SELECT
-            ingredients,
-            rewards,
-            countMerge(raidCount) AS outcomeRaids,
-            max(toUInt8(isRecipe = 'true')) AS isServerRecipe,
-            any(toString(recipeId)) AS wsRecipeId
-        FROM WOT.RaccoonRecipeOutcomes
-        WHERE region = 'RU' AND season = 'ny27' AND length(ingredients) = 3
-        GROUP BY ingredients, rewards
-    ) AS outcomes
+        totalRaids,
+        toUInt8(isMastered) AS isServerRecipe,
+        '' AS wsRecipeId
+    FROM WOT.RaccoonRecipeOutcomesCombined
+    WHERE region = 'RU' AND season = 'ny27' AND length(ingredients) = 3
+      AND (isMastered OR (totalRaids >= 3 AND outcomeRaids * 100 >= totalRaids * 45))
     """
     ws_rows = _wotstat_query(ws_sql, timeout=20)
     if ws_rows:

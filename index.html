@@ -965,12 +965,9 @@
 
     async function fetchLiveWotStatIntoState() {
       if (!state.raw || !state.raw.recipes) return false;
-      const sql = `SELECT outcomes.ingredients AS ingredients, outcomes.rewards AS rewards, outcomeRaids, sum(outcomeRaids) OVER (PARTITION BY outcomes.ingredients) AS totalRaids, isServerRecipe, wsRecipeId FROM (SELECT ingredients, rewards, countMerge(raidCount) AS outcomeRaids, max(toUInt8(isRecipe = 'true')) AS isServerRecipe, any(toString(recipeId)) AS wsRecipeId FROM WOT.RaccoonRecipeOutcomes WHERE region = 'RU' AND season = 'ny27' AND length(ingredients) = 3 GROUP BY ingredients, rewards) AS outcomes`;
+      const sql = `SELECT arrayMap(x -> map('kind', x.kind, 'tag', x.tag, 'amount', x.amount), ingredients) AS ingredients, arrayMap(x -> map('kind', x.kind, 'tag', x.tag, 'amount', x.amount), rewards) AS rewards, outcomeRaids, totalRaids, toUInt8(isMastered) AS isServerRecipe, '' AS wsRecipeId FROM WOT.RaccoonRecipeOutcomesCombined WHERE region = 'RU' AND season = 'ny27' AND length(ingredients) = 3 AND (isMastered OR (totalRaids >= 3 AND outcomeRaids * 100 >= totalRaids * 45))`;
       try {
-        const res = await fetch('https://ru.wotstat.info/api/db/?user=public&database=WOT&default_format=JSON', {
-          method: 'POST',
-          body: sql,
-        });
+        const res = await fetch(`https://ru.wotstat.info/api/db?user=public&database=WOT&default_format=JSON&query=${encodeURIComponent(sql)}`);
         if (!res.ok) return false;
         const json = await res.json();
         const wsRows = json.data || [];
@@ -1398,10 +1395,7 @@
       body.innerHTML = '';
       const sql = `SELECT playerName, toUnixTimestamp(dateTime) AS ts, durationSeconds, wasBoosted, isRecipe, \`ingredients.tag\` AS ing_tags, \`ingredients.amount\` AS ing_amounts, credits, gold, crystal, freeXP, equipCoin, premium, premiumPlus, lootboxFragments, \`lootboxes.tag\` AS lb_tags, \`lootboxes.count\` AS lb_counts, addedVehicles, \`crewBooks.tag\` AS book_tags, \`crewBooks.count\` AS book_counts, \`items.tag\` AS item_tags, \`items.count\` AS item_counts, \`boosters.tag\` AS booster_tags, \`boosters.count\` AS booster_counts, \`equip.tag\` AS equip_tags, \`equip.count\` AS equip_counts, \`customizations.tag\` AS cust_tags, \`customizations.count\` AS cust_counts FROM WOT.Event_OnRaccoonRaidReward WHERE region='RU' AND lower(playerName)=lower('${clean}') ORDER BY dateTime DESC LIMIT 100`;
       try {
-        const res = await fetch('https://ru.wotstat.info/api/db/?user=public&database=WOT&default_format=JSON', {
-          method: 'POST',
-          body: sql,
-        });
+        const res = await fetch(`https://ru.wotstat.info/api/db?user=public&database=WOT&default_format=JSON&query=${encodeURIComponent(sql)}`);
         const json = await res.json();
         const rows = json.data || [];
         title.textContent = rows.length
