@@ -475,6 +475,8 @@
         <select id="clanEnemySelect" style="padding:6px 10px;border-radius:8px;background:#0f172a;border:1px solid #334155;color:#e2e8f0;font-size:12px;font-weight:600;outline:none;cursor:pointer;">
           <option value="all">⚔️ Все соперники</option>
         </select>
+        <button id="clanEnemyCopyBtn" type="button" title="Скопировать тег клана" style="display:none;padding:6px 9px;border-radius:8px;background:#0f172a;border:1px solid #334155;color:#e2e8f0;font-size:12px;cursor:pointer;">📋</button>
+        <a id="clanEnemyLinkBtn" href="#" target="_blank" rel="noopener" title="Открыть клан на hemero.ru" style="display:none;padding:6px 9px;border-radius:8px;background:#0f172a;border:1px solid #38bdf8;color:#7dd3fc;font-size:12px;font-weight:600;text-decoration:none;">hemero ↗</a>
         <input class="search" id="clanSearchInput" type="text" placeholder="🔍 Поиск по нику..." style="min-width:180px;max-width:220px;margin-left:auto;" />
       </div>
 
@@ -1723,6 +1725,14 @@
           sortedEnemies.map(([ec, st]) => `<option value="${esc(ec)}">[${esc(ec)}] (${st.b} — ${Math.round(st.w / st.b * 100)}%)</option>`).join('');
         enemySel.value = clanState.enemy;
       }
+      const copyBtn = document.getElementById('clanEnemyCopyBtn');
+      const linkBtn = document.getElementById('clanEnemyLinkBtn');
+      const hasEnemy = clanState.enemy && clanState.enemy !== 'all';
+      if (copyBtn) copyBtn.style.display = hasEnemy ? 'inline-block' : 'none';
+      if (linkBtn) {
+        linkBtn.style.display = hasEnemy ? 'inline-block' : 'none';
+        if (hasEnemy) linkBtn.href = `https://ru.hemero.ru/ru/ru2026nov/claninfo.php?clan=${encodeURIComponent(clanState.enemy)}`;
+      }
       const sideSel = document.getElementById('clanSideSelect');
       if (sideSel) {
         const s1 = sideStats[1], s2 = sideStats[2];
@@ -1937,6 +1947,15 @@
     document.getElementById('clanEnemySelect').onchange = (e) => {
       clanState.enemy = e.target.value || 'all';
       renderClanTable();
+    };
+    document.getElementById('clanEnemyCopyBtn').onclick = async () => {
+      if (!clanState.enemy || clanState.enemy === 'all') return;
+      try {
+        await navigator.clipboard.writeText(clanState.enemy);
+        const btn = document.getElementById('clanEnemyCopyBtn');
+        btn.textContent = '✓';
+        setTimeout(() => { btn.textContent = '📋'; }, 1200);
+      } catch (_) {}
     };
     document.getElementById('clanSearchInput').oninput = (e) => {
       clanState.search = e.target.value || '';
