@@ -892,6 +892,7 @@
           }
           r.ws_raids = 0;
           r.ws_total = 0;
+          r._wsDrops = new Map();
           if (r.lb_total > 0) {
             lbTotalByIng.set(r.ing_key, Math.max(lbTotalByIng.get(r.ing_key) || 0, Number(r.lb_total)));
           }
@@ -920,6 +921,7 @@
           const mkey = `${gkey}|${ingKey}`;
           const ch = Math.round((oRaids / tRaids) * 1000) / 10;
           const wsId = String(r.wsRecipeId || '').trim();
+          const rewStr = rews.slice(0, 3).map(rw => `${labelTag(rw.tag)} ${fmtInt(Math.round(Number(rw.amount || 0)))}`).join(', ');
           const ex = map.get(mkey);
           if (ex) {
             if (!(ex.sources || []).includes('WotStat')) ex.sources = [...(ex.sources || []), 'WotStat'];
@@ -927,6 +929,10 @@
             if (isSrv) ex.is_server = true;
             ex.ws_raids = (ex.ws_raids || 0) + oRaids;
             ex.ws_total = Math.max(ex.ws_total || 0, tRaids);
+            if (rewStr) {
+              if (!ex._wsDrops) ex._wsDrops = new Map();
+              ex._wsDrops.set(rewStr, (ex._wsDrops.get(rewStr) || 0) + oRaids);
+            }
           } else {
             const lbT = lbTotalByIng.get(ingKey) || 0;
             const combT = lbT + tRaids;
@@ -937,11 +943,13 @@
                 const lbl = labelTag(i.tag);
                 return amt < 1000 ? `${lbl} ×${fmtInt(amt)}` : `${lbl} ${fmtInt(amt)}`;
               }).join(' + ');
-              const rewStr = rews.slice(0, 3).map(rw => `${labelTag(rw.tag)} ${fmtInt(Math.round(Number(rw.amount || 0)))}`).join(', ');
+              const wsDrops = new Map();
+              if (rewStr) wsDrops.set(rewStr, oRaids);
               const item = {
                 goal: gkey, ing_key: ingKey, ws_recipe_id: wsId, ingredients: ingStr, rewards: rewStr,
                 chance: combCh, raids: oRaids, total_raids: combT,
                 lb_raids: 0, lb_total: lbT, ws_raids: oRaids, ws_total: tRaids,
+                _wsDrops: wsDrops,
                 is_server: isSrv, sources: ['WotStat'], source_label: 'WotStat'
               };
               state.raw.recipes.push(item);
@@ -962,6 +970,16 @@
             r.total_raids = combT;
             r.chance = Math.round((combR / combT) * 1000) / 10;
           }
+          if (r._wsDrops && r._wsDrops.size > 0 && lbT === 0) {
+            const arr = [...r._wsDrops.entries()].sort((a, b) => b[1] - a[1]);
+            if (arr.length === 1) {
+              r.rewards = arr[0][0];
+            } else {
+              const denom = Math.max(1, r.total_raids);
+              r.rewards = arr.slice(0, 3).map(([lbl, cnt]) => `${Math.round(cnt / denom * 100)}% ${lbl} (${cnt}×)`).join(', ');
+            }
+          }
+          delete r._wsDrops;
         }
         state.raw.wotstat = { total_rows: wsRows.length, ok: true };
         state.raw.updated_ts = Math.floor(Date.now() / 1000);

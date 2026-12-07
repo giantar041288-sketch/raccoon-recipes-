@@ -153,6 +153,10 @@ def _add_lebwa_item(
         for i in ings_raw
     )
     t_raids = max(1, t_raids_raw)
+    drops_map: dict[str, int] = {}
+    for d in drops:
+        lbl = f"{d[0]} {int(d[1]):,}".replace(",", " ")
+        drops_map[lbl] = drops_map.get(lbl, 0) + int(d[2])
     drop_str = ", ".join(
         (
             f"{round(int(d[2]) / t_raids * 100)}% {d[0]} {int(d[1]):,}".replace(",", " ") + f" ({d[2]}×)"
@@ -166,6 +170,7 @@ def _add_lebwa_item(
         "ing_key": "|".join(f"{t}:{q}" for t, q in key_ings),
         "ingredients": ing_str,
         "rewards": drop_str,
+        "_drops": drops_map,
         "chance": round(float(chance_val or 0), 1),
         "raids": o_raids_raw,
         "total_raids": t_raids_raw,
@@ -362,6 +367,10 @@ def build() -> dict:
         ch = round(o_raids / t_raids * 100, 1)
 
         ws_rid = str(r.get("wsRecipeId") or "").strip()
+        rew_str = ", ".join(
+            f"{_label(str(rw.get('kind') or ''), str(rw.get('tag') or ''))} {int(float(rw.get('amount') or 0)):,}".replace(",", " ")
+            for rw in rews[:3]
+        )
         if mkey in merged:
             if "WotStat" not in merged[mkey]["sources"]:
                 merged[mkey]["sources"].append("WotStat")
@@ -371,14 +380,13 @@ def build() -> dict:
                 merged[mkey]["is_server"] = True
             merged[mkey]["ws_raids"] = merged[mkey].get("ws_raids", 0) + o_raids
             merged[mkey]["ws_total"] = max(merged[mkey].get("ws_total", 0), t_raids)
+            if rew_str:
+                dmap = merged[mkey].setdefault("_drops", {})
+                dmap[rew_str] = dmap.get(rew_str, 0) + o_raids
         else:
             ing_str = " + ".join(
                 f"{_label(str(i.get('kind') or ''), str(i.get('tag') or ''))} {int(float(i.get('amount') or 0)):,}".replace(",", " ")
                 for i in ings
-            )
-            rew_str = ", ".join(
-                f"{_label(str(rw.get('kind') or ''), str(rw.get('tag') or ''))} {int(float(rw.get('amount') or 0)):,}".replace(",", " ")
-                for rw in rews[:3]
             )
             merged[mkey] = {
                 "goal": gkey,
@@ -386,6 +394,7 @@ def build() -> dict:
                 "ws_recipe_id": ws_rid,
                 "ingredients": ing_str,
                 "rewards": rew_str,
+                "_drops": {rew_str: o_raids} if rew_str else {},
                 "chance": ch,
                 "raids": o_raids,
                 "total_raids": t_raids,
@@ -410,6 +419,17 @@ def build() -> dict:
             rec["raids"] = combined_raids
             rec["total_raids"] = combined_total
             rec["chance"] = round(combined_raids / combined_total * 100, 1)
+        dmap = rec.pop("_drops", None)
+        if dmap:
+            sorted_drops = sorted(dmap.items(), key=lambda x: -x[1])
+            if len(sorted_drops) == 1:
+                rec["rewards"] = sorted_drops[0][0]
+            else:
+                denom = max(1, rec["total_raids"])
+                rec["rewards"] = ", ".join(
+                    f"{round(cnt / denom * 100)}% {lbl} ({cnt}×)"
+                    for lbl, cnt in sorted_drops[:3]
+                )
 
     all_list = [
         r for r in merged.values()
