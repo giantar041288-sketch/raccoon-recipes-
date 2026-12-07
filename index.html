@@ -441,7 +441,18 @@
           <button class="tab" data-clan-m="skirmish10">Вылазки X (0)</button>
           <button class="tab" data-clan-m="advance">Наступления (0)</button>
           <button class="tab" data-clan-m="globalmap">ГК (0)</button>
-          <button class="tab" data-clan-m="all">Все реплеи (0)</button>
+        </div>
+      </div>
+
+      <div class="controls" style="margin-bottom:8px;">
+        <div class="tab-row" id="clanPeriodTabs" style="align-items:center;">
+          <button class="tab active-cyan" data-clan-p="7d">За 7 дней</button>
+          <button class="tab" data-clan-p="30d">За 30 дней</button>
+          <button class="tab" data-clan-p="all">Всё время</button>
+          <span style="font-size:12px;color:#94a3b8;margin-left:4px;">📅</span>
+          <input type="date" id="clanDateFrom" style="padding:4px 8px;border-radius:7px;background:#0f172a;border:1px solid #334155;color:#e2e8f0;font-size:12px;">
+          <span style="color:#64748b;">—</span>
+          <input type="date" id="clanDateTo" style="padding:4px 8px;border-radius:7px;background:#0f172a;border:1px solid #334155;color:#e2e8f0;font-size:12px;">
         </div>
       </div>
 
@@ -1485,6 +1496,9 @@
       page: localStorage.getItem('rw_site_page') || 'raccoon',
       data: null,
       mode: 'all_clan',
+      period: '7d',
+      dateFrom: '',
+      dateTo: '',
       queue: 'all',
       search: '',
       expanded: new Set(),
@@ -1578,12 +1592,57 @@
       return { tier: 'red', label: '🔴 Слабо в роте', bg: 'rgba(248,113,113,0.11)', color: '#f87171' };
     }
 
+    function clanBattleInPeriod(dtStr) {
+      if (!dtStr) return true;
+      if (clanState.period === 'all') return true;
+      if (clanState.period === 'custom') {
+        if (clanState.dateFrom && dtStr < clanState.dateFrom) return false;
+        if (clanState.dateTo && dtStr > clanState.dateTo) return false;
+        return true;
+      }
+      const days = clanState.period === '30d' ? 30 : 7;
+      const cut = new Date();
+      cut.setDate(cut.getDate() - (days - 1));
+      return dtStr >= cut.toISOString().slice(0, 10);
+    }
+
+    function aggregateClanStats(battles, curMode) {
+      const mb = { all_clan: 0, skirmish8: 0, skirmish10: 0, advance: 0, globalmap: 0 };
+      const overall = {}, byTank = {};
+      const fmtS = s => {
+        if (!s || !s.b) return { battles: 0, wins: 0, losses: 0, dmg: 0, blk: 0, ast: 0, frags: 0, eff: 0 };
+        return {
+          battles: s.b, wins: s.wins, losses: s.losses,
+          dmg: Math.round(s.dmg / s.b), blk: Math.round(s.blk / s.b),
+          ast: Math.round(s.ast / s.b), frags: Number((s.frags / s.b).toFixed(1)),
+          eff: Math.round((s.dmg + 0.5 * s.blk + 0.7 * s.ast) / s.b),
+        };
+      };
+      for (const b of (battles || [])) {
+        if (!clanBattleInPeriod(b.dt)) continue;
+        if (mb[b.mode] !== undefined) mb[b.mode] += 1;
+        mb.all_clan += 1;
+        if (curMode !== 'all_clan' && b.mode !== curMode) continue;
+        for (const pl of (b.players || [])) {
+          const n = pl.nick;
+          overall[n] = overall[n] || { b: 0, wins: 0, losses: 0, dmg: 0, blk: 0, ast: 0, frags: 0 };
+          byTank[n] = byTank[n] || {};
+          byTank[n][pl.tank] = byTank[n][pl.tank] || { b: 0, wins: 0, losses: 0, dmg: 0, blk: 0, ast: 0, frags: 0 };
+          for (const t of [overall[n], byTank[n][pl.tank]]) {
+            t.b += 1; t[pl.win ? 'wins' : 'losses'] += 1;
+            t.dmg += pl.dmg || 0; t.blk += pl.blk || 0; t.ast += pl.ast || 0; t.frags += pl.frags || 0;
+          }
+        }
+      }
+      return { mb, overall, byTank, fmtS };
+    }
+
     function renderClanTable() {
       const data = clanState.data;
       if (!data || !data.players) return;
       const s = data.summary || {};
-      const mb = s.mode_battles || {};
       const curMode = clanState.mode;
+      const { mb, overall, byTank, fmtS } = aggregateClanStats(data.battles, curMode);
       document.getElementById('clanKpiTotal').textContent = s.total ?? '—';
       document.getElementById('clanKpiWn8').textContent = s.avg_wn8 ?? '—';
       document.getElementById('clanKpiReplays').textContent = mb[curMode] ?? 0;
@@ -1594,7 +1653,6 @@
         skirmish10: 'Вылазки X',
         advance: 'Наступления',
         globalmap: 'ГК',
-        all: 'Все реплеи',
       };
       Object.entries(modeLabels).forEach(([k, lbl]) => {
         const el = document.querySelector(`[data-clan-m="${k}"]`);
@@ -1603,11 +1661,12 @@
 
       const counts = { all: data.players.length, green: 0, yellow: 0, red: 0, none: 0 };
       const enriched = data.players.map(p => {
-        const mData = (p.modes && p.modes[curMode]) || { replay: {}, tanks: [] };
-        const r = mData.replay || {};
+        const r = fmtS(overall[p.nick]);
+        const tMap = byTank[p.nick] || {};
+        const tanks = Object.entries(tMap).map(([tn, ts]) => ({ tank: tn, ...fmtS(ts) })).sort((a, b) => b.eff - a.eff);
         const st = evalClanStatus(r.battles || 0, r.eff || 0, curMode);
         counts[st.tier] += 1;
-        return { p, mData, r, st };
+        return { p, tanks, r, st };
       });
 
       document.getElementById('clanKpiQ1').textContent = counts.green;
@@ -1632,8 +1691,7 @@
       }
 
       const html = [];
-      for (const { p, mData, r, st } of list) {
-        const tanks = mData.tanks || [];
+      for (const { p, tanks, r, st } of list) {
         const hasTanks = tanks.length > 0;
         const isOpen = hasTanks && clanState.expanded.has(p.nick);
         const arrow = hasTanks ? (isOpen ? '▼ ' : '▶ ') : '<span style="opacity:.35">• </span>';
@@ -1694,6 +1752,24 @@
         renderClanTable();
       };
     });
+
+    document.querySelectorAll('#clanPeriodTabs [data-clan-p]').forEach(btn => {
+      btn.onclick = () => {
+        clanState.period = btn.dataset.clanP;
+        document.querySelectorAll('#clanPeriodTabs [data-clan-p]').forEach(b => b.classList.toggle('active-cyan', b === btn));
+        renderClanTable();
+      };
+    });
+
+    const onClanDateChange = () => {
+      clanState.dateFrom = document.getElementById('clanDateFrom').value || '';
+      clanState.dateTo = document.getElementById('clanDateTo').value || '';
+      clanState.period = (clanState.dateFrom || clanState.dateTo) ? 'custom' : '7d';
+      document.querySelectorAll('#clanPeriodTabs [data-clan-p]').forEach(b => b.classList.toggle('active-cyan', b.dataset.clanP === clanState.period));
+      renderClanTable();
+    };
+    document.getElementById('clanDateFrom').onchange = onClanDateChange;
+    document.getElementById('clanDateTo').onchange = onClanDateChange;
 
     document.querySelectorAll('[data-site-page]').forEach(btn => {
       btn.onclick = () => {
@@ -1763,11 +1839,8 @@
       const csvFiles = files.filter(f => f.name.toLowerCase().endsWith('.csv'));
 
       if (replayFiles.length) {
-        const ALL_MODES = ['all_clan', 'skirmish8', 'skirmish10', 'advance', 'globalmap', 'all'];
         const CLAN_MODES = new Set(['skirmish8', 'skirmish10', 'advance', 'globalmap']);
-        const overall = {}, byTank = {}, mb = {};
-        ALL_MODES.forEach(m => { overall[m] = {}; byTank[m] = {}; mb[m] = 0; });
-
+        const newBattles = [];
         for (const f of replayFiles) {
           try {
             const blocks = parseReplayBuffer(await f.arrayBuffer());
@@ -1783,13 +1856,18 @@
             const isWin = ownerTeam !== null && common.winnerTeam === ownerTeam;
             const teamSize = Object.values(hdrVehs).filter(hv => ownerTeam === null || hv.team === ownerTeam).length;
             const mode = detectReplayMode(b0, common, teamSize);
-            const tModes = ['all'];
-            if (CLAN_MODES.has(mode)) tModes.push(mode, 'all_clan');
+            if (!CLAN_MODES.has(mode)) continue;
+
+            const ds = String(b0.dateTime || '').trim();
+            const dt = (ds.length >= 10 && ds[2] === '.' && ds[5] === '.')
+              ? `${ds.slice(6, 10)}-${ds.slice(3, 5)}-${ds.slice(0, 2)}`
+              : new Date(f.lastModified || Date.now()).toISOString().slice(0, 10);
 
             const nickTank = {};
             for (const hv of Object.values(hdrVehs)) {
               if (hv && hv.name) nickTank[hv.name] = shortTank(hv.vehicleType);
             }
+            const bPlayers = [];
             for (const [vehId, vlist] of Object.entries(bres.vehicles || {})) {
               const v = Array.isArray(vlist) ? vlist[0] : vlist;
               if (!v) continue;
@@ -1798,41 +1876,20 @@
               if (pi.clanAbbrev !== 'O_YES') continue;
               const nick = pi.name;
               if (!nick) continue;
-              const tank = nickTank[nick] || shortTank(pi.vehicleType);
-              const dmg = v.damageDealt || 0, blk = v.damageBlockedByArmor || 0;
-              const ast = (v.damageAssistedRadio || 0) + (v.damageAssistedTrack || 0), frg = v.kills || 0;
-              for (const tm of tModes) {
-                overall[tm][nick] = overall[tm][nick] || { b: 0, wins: 0, losses: 0, dmg: 0, blk: 0, ast: 0, frags: 0 };
-                byTank[tm][nick] = byTank[tm][nick] || {};
-                byTank[tm][nick][tank] = byTank[tm][nick][tank] || { b: 0, wins: 0, losses: 0, dmg: 0, blk: 0, ast: 0, frags: 0 };
-                for (const tgt of [overall[tm][nick], byTank[tm][nick][tank]]) {
-                  tgt.b += 1; tgt[isWin ? 'wins' : 'losses'] += 1;
-                  tgt.dmg += dmg; tgt.blk += blk; tgt.ast += ast; tgt.frags += frg;
-                }
-              }
+              bPlayers.push({
+                nick,
+                tank: nickTank[nick] || shortTank(pi.vehicleType),
+                win: isWin ? 1 : 0,
+                dmg: v.damageDealt || 0,
+                blk: v.damageBlockedByArmor || 0,
+                ast: (v.damageAssistedRadio || 0) + (v.damageAssistedTrack || 0),
+                frags: v.kills || 0,
+              });
             }
-            tModes.forEach(tm => { mb[tm] += 1; });
+            if (bPlayers.length) newBattles.push({ dt, mode, players: bPlayers });
           } catch (_) {}
         }
-
-        const fmtStat = s => {
-          if (!s || !s.b) return { battles: 0, wins: 0, losses: 0, dmg: 0, blk: 0, ast: 0, frags: 0, eff: 0 };
-          return {
-            battles: s.b, wins: s.wins, losses: s.losses,
-            dmg: Math.round(s.dmg / s.b), blk: Math.round(s.blk / s.b),
-            ast: Math.round(s.ast / s.b), frags: Number((s.frags / s.b).toFixed(1)),
-            eff: Math.round((s.dmg + 0.5 * s.blk + 0.7 * s.ast) / s.b),
-          };
-        };
-        clanState.data.summary.mode_battles = mb;
-        for (const p of clanState.data.players) {
-          p.modes = p.modes || {};
-          for (const m of ALL_MODES) {
-            const tMap = byTank[m][p.nick] || {};
-            const tArr = Object.entries(tMap).map(([tn, ts]) => ({ tank: tn, ...fmtStat(ts) })).sort((a, b) => b.eff - a.eff);
-            p.modes[m] = { replay: fmtStat(overall[m][p.nick]), tanks: tArr };
-          }
-        }
+        clanState.data.battles = newBattles;
       } else if (csvFiles.length) {
         const text = await csvFiles[0].text();
         const lines = text.replace(/^\uFEFF/, '').split(/\r?\n/).filter(Boolean);
