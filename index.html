@@ -80,8 +80,8 @@
     .tbl-wrap { overflow-x: auto; max-height: 72vh; overflow-y: auto; }
     table { width: 100%; border-collapse: collapse; font-size: 13px; }
     .clan-tbl { font-size: 12px; }
-    .clan-tbl th { padding: 7px 5px; font-size: 10px; letter-spacing: .01em; white-space: nowrap; }
-    .clan-tbl td { padding: 6px 5px; white-space: nowrap; }
+    .clan-tbl th { padding: 7px 4px; font-size: 10px; letter-spacing: .01em; white-space: nowrap; }
+    .clan-tbl td { padding: 6px 4px; white-space: nowrap; }
     th {
       position: sticky;
       top: 0;
@@ -491,7 +491,8 @@
               <th class="num" data-clan-sort="shots" style="cursor:pointer;user-select:none;" title="Всего выстрелов">Выст ⇅</th>
               <th class="num" data-clan-sort="pen" style="cursor:pointer;user-select:none;" title="Пробитий">Проб ⇅</th>
               <th class="num" data-clan-sort="nopen" style="cursor:pointer;user-select:none;" title="Попал, но не пробил (рикошет / броня)">Непр ⇅</th>
-              <th class="num" data-clan-sort="pen_pct" style="cursor:pointer;user-select:none;" title="Процент пробитий от выстрелов">Пр.% ⇅</th>
+              <th class="num" data-clan-sort="miss" style="cursor:pointer;user-select:none;" title="Промахи (выстрелы мимо танка / пустые блайнды)">Пром ⇅</th>
+              <th class="num" data-clan-sort="pen_pct" style="cursor:pointer;user-select:none;" title="Процент пробитий от всех выстрелов">Пр.% ⇅</th>
             </tr>
           </thead>
           <tbody id="clanTbody"></tbody>
@@ -1624,15 +1625,16 @@
       const mb = { all_clan: 0, skirmish8: 0, skirmish10: 0, advance: 0, globalmap: 0 };
       const overall = {}, byTank = {};
       const fmtS = s => {
-        if (!s || !s.b) return { battles: 0, wins: 0, losses: 0, wr: 0, dmg: 0, blk: 0, ast: 0, frags: 0, eff: 0, shots: 0, hits: 0, pen: 0, nopen: 0, pen_pct: 0 };
+        if (!s || !s.b) return { battles: 0, wins: 0, losses: 0, wr: 0, dmg: 0, blk: 0, ast: 0, frags: 0, eff: 0, shots: 0, hits: 0, pen: 0, nopen: 0, miss: 0, pen_pct: 0 };
         const nopen = Math.max(0, s.hits - s.pen);
+        const miss = Math.max(0, s.shots - s.hits);
         return {
           battles: s.b, wins: s.wins, losses: s.losses,
           wr: Number((s.wins / s.b * 100).toFixed(1)),
           dmg: Math.round(s.dmg / s.b), blk: Math.round(s.blk / s.b),
           ast: Math.round(s.ast / s.b), frags: Number((s.frags / s.b).toFixed(1)),
           eff: Math.round((s.dmg + 0.5 * s.blk + 0.7 * s.ast) / s.b),
-          shots: s.shots, hits: s.hits, pen: s.pen, nopen,
+          shots: s.shots, hits: s.hits, pen: s.pen, nopen, miss,
           pen_pct: s.shots > 0 ? Number((s.pen / s.shots * 100).toFixed(1)) : 0,
         };
       };
@@ -1717,7 +1719,7 @@
         return diff !== 0 ? diff * dir : (b.p.wn8 - a.p.wn8);
       });
 
-      const sortLabels = { wn8: 'WN8', t10_wr: 'X %', battles: 'Бои', wins: 'Поб', losses: 'Пор', wr: 'Поб%', dmg: 'Урон', blk: 'Танк.', ast: 'Асс.', frags: 'Фраг', eff: 'Пол.', shots: 'Выст', pen: 'Проб', nopen: 'Непр', pen_pct: 'Пр.%' };
+      const sortLabels = { wn8: 'WN8', t10_wr: 'X %', battles: 'Бои', wins: 'Поб', losses: 'Пор', wr: 'Поб%', dmg: 'Урон', blk: 'Танк.', ast: 'Асс.', frags: 'Фраг', eff: 'Пол.', shots: 'Выст', pen: 'Проб', nopen: 'Непр', miss: 'Пром', pen_pct: 'Пр.%' };
       document.querySelectorAll('#clanSortHead [data-clan-sort]').forEach(th => {
         const k = th.dataset.clanSort;
         th.textContent = sortLabels[k] + (k === sb ? (dir === -1 ? ' ▾' : ' ▴') : ' ⇅');
@@ -1726,7 +1728,7 @@
 
       const tbody = document.getElementById('clanTbody');
       if (!list.length) {
-        tbody.innerHTML = '<tr><td colspan="18" style="text-align:center;color:#94a3b8;padding:18px;">Нет игроков по фильтру</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="19" style="text-align:center;color:#94a3b8;padding:18px;">Нет игроков по фильтру</td></tr>';
         return;
       }
 
@@ -1759,6 +1761,7 @@
             <td class="num" title="${r.shots > 0 ? `Попал: ${r.hits} • Промахи: ${Math.max(0, r.shots - r.hits)}` : ''}">${fs(r.shots)}</td>
             <td class="num" style="color:#4ade80;">${fs(r.pen)}</td>
             <td class="num" style="color:#fb923c;">${fs(r.nopen)}</td>
+            <td class="num" style="color:#94a3b8;">${fs(r.miss)}</td>
             <td class="num" style="font-weight:600;color:${r.shots > 0 ? penColor(r.pen_pct) : ''};">${r.shots > 0 ? r.pen_pct + '%' : '—'}</td>
           </tr>
         `);
@@ -1781,6 +1784,7 @@
                 <td class="num" title="${t.shots > 0 ? `Попал: ${t.hits} • Промахи: ${Math.max(0, t.shots - t.hits)}` : ''}">${t.shots > 0 ? t.shots : '—'}</td>
                 <td class="num" style="color:#4ade80;">${t.shots > 0 ? t.pen : '—'}</td>
                 <td class="num" style="color:#fb923c;">${t.shots > 0 ? t.nopen : '—'}</td>
+                <td class="num" style="color:#94a3b8;">${t.shots > 0 ? t.miss : '—'}</td>
                 <td class="num" style="color:${t.shots > 0 ? penColor(t.pen_pct) : ''};">${t.shots > 0 ? t.pen_pct + '%' : '—'}</td>
               </tr>
             `);
