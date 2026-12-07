@@ -822,7 +822,7 @@
           for (const rw of rews) {
             if (rw.kind === 'lootbox') { gkey = 'lootbox'; break; }
             if (rw.tag === 'nyLootboxFragment') { gkey = 'fragment'; break; }
-            if (rw.kind === 'currency' && ['gold', 'crystal', 'freeXP', 'credits'].includes(rw.tag)) { gkey = rw.tag; break; }
+            if (rw.kind === 'currency' && ['gold', 'crystal', 'freeXP', 'credits', 'equipCoin'].includes(rw.tag)) { gkey = rw.tag; break; }
             if (rw.kind === 'resource' && ['premium', 'premiumPlus'].includes(rw.tag)) { gkey = 'premium'; break; }
           }
           if (!gkey) continue;

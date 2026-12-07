@@ -28,6 +28,7 @@ GOAL_META = [
     {"key": "freeXP", "name": "Своб. опыт", "icon": "⭐"},
     {"key": "credits", "name": "Кредиты", "icon": "🪙"},
     {"key": "premium", "name": "Премиум", "icon": "⏳"},
+    {"key": "equipCoin", "name": "Компоненты", "icon": "⚙️"},
 ]
 GOAL_MAP = {g["key"]: g for g in GOAL_META}
 
@@ -128,7 +129,7 @@ def _ws_goal(rews: list) -> str | None:
             return "lootbox"
         if rtg == "nyLootboxFragment":
             return "fragment"
-        if rk == "currency" and rtg in ("gold", "crystal", "freeXP", "credits"):
+        if rk == "currency" and rtg in ("gold", "crystal", "freeXP", "credits", "equipCoin"):
             return rtg
         if rk == "resource" and rtg in ("premium", "premiumPlus"):
             return "premium"
