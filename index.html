@@ -472,6 +472,9 @@
           <option value="1">🚩 Респ 1</option>
           <option value="2">🚩 Респ 2</option>
         </select>
+        <select id="clanEnemySelect" style="padding:6px 10px;border-radius:8px;background:#0f172a;border:1px solid #334155;color:#e2e8f0;font-size:12px;font-weight:600;outline:none;cursor:pointer;">
+          <option value="all">⚔️ Все соперники</option>
+        </select>
         <input class="search" id="clanSearchInput" type="text" placeholder="🔍 Поиск по нику..." style="min-width:180px;max-width:220px;margin-left:auto;" />
       </div>
 
@@ -1514,6 +1517,7 @@
       sortDir: 'desc',
       map: 'all',
       side: 'all',
+      enemy: 'all',
       expanded: new Set(),
     };
 
@@ -1633,6 +1637,7 @@
       const mb = { all_clan: 0, skirmish8: 0, skirmish10: 0, advance: 0, globalmap: 0 };
       const mapStats = {};
       const sideStats = { 1: { b: 0, w: 0 }, 2: { b: 0, w: 0 } };
+      const enemyStats = {};
       let modeTotalB = 0, modeTotalW = 0;
       const overall = {}, byTank = {};
       const fmtS = s => {
@@ -1671,6 +1676,13 @@
           sideStats[bSide].w += bWin;
         }
         if (clanState.side !== 'all' && String(bSide) !== clanState.side) continue;
+        const bEnemy = b.enemy || '';
+        if (bEnemy) {
+          enemyStats[bEnemy] = enemyStats[bEnemy] || { b: 0, w: 0 };
+          enemyStats[bEnemy].b += 1;
+          enemyStats[bEnemy].w += bWin;
+        }
+        if (clanState.enemy !== 'all' && bEnemy !== clanState.enemy) continue;
         for (const pl of (b.players || [])) {
           const n = pl.nick;
           overall[n] = overall[n] || { b: 0, wins: 0, losses: 0, surv: 0, dmg: 0, blk: 0, ast: 0, frags: 0, shots: 0, hits: 0, pen: 0 };
@@ -1684,7 +1696,7 @@
           }
         }
       }
-      return { mb, mapStats, sideStats, modeTotalB, modeTotalW, overall, byTank, fmtS };
+      return { mb, mapStats, sideStats, enemyStats, modeTotalB, modeTotalW, overall, byTank, fmtS };
     }
 
     function renderClanTable() {
@@ -1692,10 +1704,24 @@
       if (!data || !data.players) return;
       const s = data.summary || {};
       const curMode = clanState.mode;
-      let { mb, mapStats, sideStats, modeTotalB, modeTotalW, overall, byTank, fmtS } = aggregateClanStats(data.battles, curMode);
+      let { mb, mapStats, sideStats, enemyStats, modeTotalB, modeTotalW, overall, byTank, fmtS } = aggregateClanStats(data.battles, curMode);
       if (clanState.map !== 'all' && !mapStats[clanState.map]) {
         clanState.map = 'all';
-        ({ mb, mapStats, sideStats, modeTotalB, modeTotalW, overall, byTank, fmtS } = aggregateClanStats(data.battles, curMode));
+        ({ mb, mapStats, sideStats, enemyStats, modeTotalB, modeTotalW, overall, byTank, fmtS } = aggregateClanStats(data.battles, curMode));
+      }
+      if (clanState.enemy !== 'all' && !enemyStats[clanState.enemy]) {
+        clanState.enemy = 'all';
+        ({ mb, mapStats, sideStats, enemyStats, modeTotalB, modeTotalW, overall, byTank, fmtS } = aggregateClanStats(data.battles, curMode));
+      }
+      const enemySel = document.getElementById('clanEnemySelect');
+      if (enemySel) {
+        const sortedEnemies = Object.entries(enemyStats).sort((a, b) => b[1].b - a[1].b || a[0].localeCompare(b[0]));
+        const allEb = sortedEnemies.reduce((acc, [, st]) => acc + st.b, 0);
+        const allEw = sortedEnemies.reduce((acc, [, st]) => acc + st.w, 0);
+        const allEWr = allEb > 0 ? ` — ${Math.round(allEw / allEb * 100)}%` : '';
+        enemySel.innerHTML = `<option value="all">⚔️ Все соперники (${allEb}${allEWr})</option>` +
+          sortedEnemies.map(([ec, st]) => `<option value="${esc(ec)}">[${esc(ec)}] (${st.b} — ${Math.round(st.w / st.b * 100)}%)</option>`).join('');
+        enemySel.value = clanState.enemy;
       }
       const sideSel = document.getElementById('clanSideSelect');
       if (sideSel) {
@@ -1908,6 +1934,10 @@
       clanState.side = e.target.value || 'all';
       renderClanTable();
     };
+    document.getElementById('clanEnemySelect').onchange = (e) => {
+      clanState.enemy = e.target.value || 'all';
+      renderClanTable();
+    };
     document.getElementById('clanSearchInput').oninput = (e) => {
       clanState.search = e.target.value || '';
       renderClanTable();
@@ -1998,11 +2028,16 @@
               if (hv && hv.name) nickTank[hv.name] = shortTank(hv.vehicleType);
             }
             const bPlayers = [];
+            const enemyClans = {};
             for (const [vehId, vlist] of Object.entries(bres.vehicles || {})) {
               const v = Array.isArray(vlist) ? vlist[0] : vlist;
               if (!v) continue;
               const pi = pmeta[String(vehId)] || pmeta[String(v.accountDBID || '')] || {};
-              if (ownerTeam !== null && pi.team !== ownerTeam) continue;
+              if (ownerTeam !== null && pi.team !== ownerTeam) {
+                const ec = String(pi.clanAbbrev || '').trim();
+                if (ec) enemyClans[ec] = (enemyClans[ec] || 0) + 1;
+                continue;
+              }
               if (pi.clanAbbrev !== 'O_YES') continue;
               const nick = pi.name;
               if (!nick) continue;
@@ -2020,7 +2055,8 @@
                 surv: v.deathReason === -1 ? 1 : 0,
               });
             }
-            if (bPlayers.length) newBattles.push({ dt, mode, map: String(b0.mapDisplayName || b0.mapName || '').trim(), side: ownerTeam || 0, players: bPlayers });
+            const enemyClan = Object.entries(enemyClans).sort((a, b) => b[1] - a[1])[0]?.[0] || '';
+            if (bPlayers.length) newBattles.push({ dt, mode, map: String(b0.mapDisplayName || b0.mapName || '').trim(), side: ownerTeam || 0, enemy: enemyClan, players: bPlayers });
           } catch (_) {}
         }
         clanState.data.battles = newBattles;
