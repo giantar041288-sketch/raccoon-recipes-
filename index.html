@@ -464,7 +464,10 @@
           <button class="tab" data-clan-q="red">🔴 Слабо (—)</button>
           <button class="tab" data-clan-q="none">⚪ Без оценки (—)</button>
         </div>
-        <input class="search" id="clanSearchInput" type="text" placeholder="🔍 Поиск по нику..." style="min-width:200px;max-width:260px;" />
+        <select id="clanMapSelect" style="padding:6px 10px;border-radius:8px;background:#0f172a;border:1px solid #334155;color:#e2e8f0;font-size:12px;outline:none;cursor:pointer;">
+          <option value="all">🗺️ Все карты</option>
+        </select>
+        <input class="search" id="clanSearchInput" type="text" placeholder="🔍 Поиск по нику..." style="min-width:180px;max-width:220px;" />
       </div>
 
       <div class="tbl-wrap">
@@ -1503,6 +1506,7 @@
       search: '',
       sortBy: 'wn8',
       sortDir: 'desc',
+      map: 'all',
       expanded: new Set(),
     };
 
@@ -1620,6 +1624,7 @@
 
     function aggregateClanStats(battles, curMode) {
       const mb = { all_clan: 0, skirmish8: 0, skirmish10: 0, advance: 0, globalmap: 0 };
+      const mapCounts = {};
       const overall = {}, byTank = {};
       const fmtS = s => {
         if (!s || !s.b) return { battles: 0, wins: 0, losses: 0, wr: 0, dmg: 0, blk: 0, ast: 0, frags: 0, eff: 0, shots: 0, hits: 0, pen: 0, nopen: 0, miss: 0, pen_pct: 0 };
@@ -1640,6 +1645,9 @@
         if (mb[b.mode] !== undefined) mb[b.mode] += 1;
         mb.all_clan += 1;
         if (curMode !== 'all_clan' && b.mode !== curMode) continue;
+        const mName = b.map || '';
+        if (mName) mapCounts[mName] = (mapCounts[mName] || 0) + 1;
+        if (clanState.map !== 'all' && mName !== clanState.map) continue;
         for (const pl of (b.players || [])) {
           const n = pl.nick;
           overall[n] = overall[n] || { b: 0, wins: 0, losses: 0, dmg: 0, blk: 0, ast: 0, frags: 0, shots: 0, hits: 0, pen: 0 };
@@ -1652,7 +1660,7 @@
           }
         }
       }
-      return { mb, overall, byTank, fmtS };
+      return { mb, mapCounts, overall, byTank, fmtS };
     }
 
     function renderClanTable() {
@@ -1660,7 +1668,19 @@
       if (!data || !data.players) return;
       const s = data.summary || {};
       const curMode = clanState.mode;
-      const { mb, overall, byTank, fmtS } = aggregateClanStats(data.battles, curMode);
+      let { mb, mapCounts, overall, byTank, fmtS } = aggregateClanStats(data.battles, curMode);
+      if (clanState.map !== 'all' && !mapCounts[clanState.map]) {
+        clanState.map = 'all';
+        ({ mb, mapCounts, overall, byTank, fmtS } = aggregateClanStats(data.battles, curMode));
+      }
+      const mapSel = document.getElementById('clanMapSelect');
+      if (mapSel) {
+        const sortedMaps = Object.entries(mapCounts).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'ru'));
+        const totalInMode = mb[curMode] ?? 0;
+        mapSel.innerHTML = `<option value="all">🗺️ Все карты (${totalInMode})</option>` +
+          sortedMaps.map(([m, cnt]) => `<option value="${esc(m)}">${esc(m)} (${cnt})</option>`).join('');
+        mapSel.value = clanState.map;
+      }
       document.getElementById('clanKpiTotal').textContent = s.total ?? '—';
       document.getElementById('clanKpiWn8').textContent = s.avg_wn8 ?? '—';
       document.getElementById('clanKpiReplays').textContent = mb[curMode] ?? 0;
@@ -1843,6 +1863,10 @@
       };
     });
 
+    document.getElementById('clanMapSelect').onchange = (e) => {
+      clanState.map = e.target.value || 'all';
+      renderClanTable();
+    };
     document.getElementById('clanSearchInput').oninput = (e) => {
       clanState.search = e.target.value || '';
       renderClanTable();
@@ -1954,7 +1978,7 @@
                 pen: v.piercings || 0,
               });
             }
-            if (bPlayers.length) newBattles.push({ dt, mode, players: bPlayers });
+            if (bPlayers.length) newBattles.push({ dt, mode, map: String(b0.mapDisplayName || b0.mapName || '').trim(), players: bPlayers });
           } catch (_) {}
         }
         clanState.data.battles = newBattles;
