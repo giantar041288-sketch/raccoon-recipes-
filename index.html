@@ -483,6 +483,7 @@
               <th class="num" data-clan-sort="wins" style="cursor:pointer;user-select:none;" title="Победы">Поб ⇅</th>
               <th class="num" data-clan-sort="losses" style="cursor:pointer;user-select:none;" title="Поражения">Пор ⇅</th>
               <th class="num" data-clan-sort="wr" style="cursor:pointer;user-select:none;" title="% побед в выбранном режиме">Поб% ⇅</th>
+              <th class="num" data-clan-sort="surv_pct" style="cursor:pointer;user-select:none;" title="Процент выживания (выжил в бою)">Выж% ⇅</th>
               <th class="num" data-clan-sort="dmg" style="cursor:pointer;user-select:none;" title="Средний урон">Урон ⇅</th>
               <th class="num" data-clan-sort="blk" style="cursor:pointer;user-select:none;" title="Средний натанкованный урон">Танк. ⇅</th>
               <th class="num" data-clan-sort="ast" style="cursor:pointer;user-select:none;" title="Средний ассист">Асс. ⇅</th>
@@ -1624,15 +1625,17 @@
 
     function aggregateClanStats(battles, curMode) {
       const mb = { all_clan: 0, skirmish8: 0, skirmish10: 0, advance: 0, globalmap: 0 };
-      const mapCounts = {};
+      const mapStats = {};
+      let modeTotalB = 0, modeTotalW = 0;
       const overall = {}, byTank = {};
       const fmtS = s => {
-        if (!s || !s.b) return { battles: 0, wins: 0, losses: 0, wr: 0, dmg: 0, blk: 0, ast: 0, frags: 0, eff: 0, shots: 0, hits: 0, pen: 0, nopen: 0, miss: 0, pen_pct: 0 };
+        if (!s || !s.b) return { battles: 0, wins: 0, losses: 0, wr: 0, surv_pct: 0, dmg: 0, blk: 0, ast: 0, frags: 0, eff: 0, shots: 0, hits: 0, pen: 0, nopen: 0, miss: 0, pen_pct: 0 };
         const nopen = Math.max(0, s.hits - s.pen);
         const miss = Math.max(0, s.shots - s.hits);
         return {
           battles: s.b, wins: s.wins, losses: s.losses,
           wr: Number((s.wins / s.b * 100).toFixed(1)),
+          surv_pct: Number((s.surv / s.b * 100).toFixed(1)),
           dmg: Math.round(s.dmg / s.b), blk: Math.round(s.blk / s.b),
           ast: Math.round(s.ast / s.b), frags: Number((s.frags / s.b).toFixed(1)),
           eff: Math.round((s.dmg + 0.5 * s.blk + 0.7 * s.ast) / s.b),
@@ -1645,22 +1648,30 @@
         if (mb[b.mode] !== undefined) mb[b.mode] += 1;
         mb.all_clan += 1;
         if (curMode !== 'all_clan' && b.mode !== curMode) continue;
+        const bWin = (b.players && b.players.some(p => p.win)) ? 1 : 0;
+        modeTotalB += 1;
+        modeTotalW += bWin;
         const mName = b.map || '';
-        if (mName) mapCounts[mName] = (mapCounts[mName] || 0) + 1;
+        if (mName) {
+          mapStats[mName] = mapStats[mName] || { b: 0, w: 0 };
+          mapStats[mName].b += 1;
+          mapStats[mName].w += bWin;
+        }
         if (clanState.map !== 'all' && mName !== clanState.map) continue;
         for (const pl of (b.players || [])) {
           const n = pl.nick;
-          overall[n] = overall[n] || { b: 0, wins: 0, losses: 0, dmg: 0, blk: 0, ast: 0, frags: 0, shots: 0, hits: 0, pen: 0 };
+          overall[n] = overall[n] || { b: 0, wins: 0, losses: 0, surv: 0, dmg: 0, blk: 0, ast: 0, frags: 0, shots: 0, hits: 0, pen: 0 };
           byTank[n] = byTank[n] || {};
-          byTank[n][pl.tank] = byTank[n][pl.tank] || { b: 0, wins: 0, losses: 0, dmg: 0, blk: 0, ast: 0, frags: 0, shots: 0, hits: 0, pen: 0 };
+          byTank[n][pl.tank] = byTank[n][pl.tank] || { b: 0, wins: 0, losses: 0, surv: 0, dmg: 0, blk: 0, ast: 0, frags: 0, shots: 0, hits: 0, pen: 0 };
           for (const t of [overall[n], byTank[n][pl.tank]]) {
             t.b += 1; t[pl.win ? 'wins' : 'losses'] += 1;
+            t.surv += pl.surv || 0;
             t.dmg += pl.dmg || 0; t.blk += pl.blk || 0; t.ast += pl.ast || 0; t.frags += pl.frags || 0;
             t.shots += pl.shots || 0; t.hits += pl.hits || 0; t.pen += pl.pen || 0;
           }
         }
       }
-      return { mb, mapCounts, overall, byTank, fmtS };
+      return { mb, mapStats, modeTotalB, modeTotalW, overall, byTank, fmtS };
     }
 
     function renderClanTable() {
@@ -1668,17 +1679,17 @@
       if (!data || !data.players) return;
       const s = data.summary || {};
       const curMode = clanState.mode;
-      let { mb, mapCounts, overall, byTank, fmtS } = aggregateClanStats(data.battles, curMode);
-      if (clanState.map !== 'all' && !mapCounts[clanState.map]) {
+      let { mb, mapStats, modeTotalB, modeTotalW, overall, byTank, fmtS } = aggregateClanStats(data.battles, curMode);
+      if (clanState.map !== 'all' && !mapStats[clanState.map]) {
         clanState.map = 'all';
-        ({ mb, mapCounts, overall, byTank, fmtS } = aggregateClanStats(data.battles, curMode));
+        ({ mb, mapStats, modeTotalB, modeTotalW, overall, byTank, fmtS } = aggregateClanStats(data.battles, curMode));
       }
       const mapSel = document.getElementById('clanMapSelect');
       if (mapSel) {
-        const sortedMaps = Object.entries(mapCounts).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'ru'));
-        const totalInMode = mb[curMode] ?? 0;
-        mapSel.innerHTML = `<option value="all">🗺️ Все карты (${totalInMode})</option>` +
-          sortedMaps.map(([m, cnt]) => `<option value="${esc(m)}">${esc(m)} (${cnt})</option>`).join('');
+        const sortedMaps = Object.entries(mapStats).sort((a, b) => b[1].b - a[1].b || a[0].localeCompare(b[0], 'ru'));
+        const allWr = modeTotalB > 0 ? ` — ${Math.round(modeTotalW / modeTotalB * 100)}%` : '';
+        mapSel.innerHTML = `<option value="all">🗺️ Все карты (${modeTotalB}${allWr})</option>` +
+          sortedMaps.map(([m, st]) => `<option value="${esc(m)}">${esc(m)} (${st.b} — ${Math.round(st.w / st.b * 100)}%)</option>`).join('');
         mapSel.value = clanState.map;
       }
       document.getElementById('clanKpiTotal').textContent = s.total ?? '—';
@@ -1738,7 +1749,7 @@
         return diff !== 0 ? diff * dir : (b.p.wn8 - a.p.wn8);
       });
 
-      const sortLabels = { wn8: 'WN8', t10_wr: 'X %', battles: 'Бои', wins: 'Поб', losses: 'Пор', wr: 'Поб%', dmg: 'Урон', blk: 'Танк.', ast: 'Асс.', frags: 'Фраг', eff: 'Пол.', shots: 'Выст', pen: 'Проб', nopen: 'Непр', miss: 'Пром', pen_pct: 'Пр.%' };
+      const sortLabels = { wn8: 'WN8', t10_wr: 'X %', battles: 'Бои', wins: 'Поб', losses: 'Пор', wr: 'Поб%', surv_pct: 'Выж%', dmg: 'Урон', blk: 'Танк.', ast: 'Асс.', frags: 'Фраг', eff: 'Пол.', shots: 'Выст', pen: 'Проб', nopen: 'Непр', miss: 'Пром', pen_pct: 'Пр.%' };
       document.querySelectorAll('#clanSortHead [data-clan-sort]').forEach(th => {
         const k = th.dataset.clanSort;
         th.textContent = sortLabels[k] + (k === sb ? (dir === -1 ? ' ▾' : ' ▴') : ' ⇅');
@@ -1747,7 +1758,7 @@
 
       const tbody = document.getElementById('clanTbody');
       if (!list.length) {
-        tbody.innerHTML = '<tr><td colspan="19" style="text-align:center;color:#94a3b8;padding:18px;">Нет игроков по фильтру</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="20" style="text-align:center;color:#94a3b8;padding:18px;">Нет игроков по фильтру</td></tr>';
         return;
       }
 
@@ -1759,6 +1770,7 @@
         const fv = v => (r.battles > 0 ? v : '—');
         const fs = v => (r.shots > 0 ? v : '—');
         const wrColor = wr => (wr >= 55 ? '#4ade80' : wr >= 48 ? '#facc15' : '#f87171');
+        const survColor = sv => (sv >= 60 ? '#4ade80' : sv >= 35 ? '#facc15' : '#f87171');
         const penColor = pct => (pct >= 65 ? '#4ade80' : pct >= 45 ? '#facc15' : '#f87171');
 
         html.push(`
@@ -1772,6 +1784,7 @@
             <td class="num" style="color:#4ade80;">${fv(r.wins)}</td>
             <td class="num" style="color:#f87171;">${fv(r.losses)}</td>
             <td class="num" style="font-weight:600;color:${r.battles > 0 ? wrColor(r.wr) : ''};">${fv(r.wr + '%')}</td>
+            <td class="num" style="color:${r.battles > 0 ? survColor(r.surv_pct) : ''};">${fv(r.surv_pct + '%')}</td>
             <td class="num">${fv(r.dmg)}</td>
             <td class="num">${fv(r.blk)}</td>
             <td class="num">${fv(r.ast)}</td>
@@ -1795,6 +1808,7 @@
                 <td class="num" style="color:#4ade80;">${t.wins}</td>
                 <td class="num" style="color:#f87171;">${t.losses}</td>
                 <td class="num" style="color:${wrColor(t.wr)};">${t.wr}%</td>
+                <td class="num" style="color:${survColor(t.surv_pct)};">${t.surv_pct}%</td>
                 <td class="num">${t.dmg}</td>
                 <td class="num">${t.blk}</td>
                 <td class="num">${t.ast}</td>
@@ -1976,6 +1990,7 @@
                 shots: v.shots || 0,
                 hits: v.directHits || 0,
                 pen: v.piercings || 0,
+                surv: v.deathReason === -1 ? 1 : 0,
               });
             }
             if (bPlayers.length) newBattles.push({ dt, mode, map: String(b0.mapDisplayName || b0.mapName || '').trim(), players: bPlayers });
