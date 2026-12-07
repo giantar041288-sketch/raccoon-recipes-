@@ -416,8 +416,8 @@
 
       <div class="kpi-grid">
         <div class="kpi" style="--acc:#38bdf8;"><div class="kpi-lbl">Всего в клане</div><div class="kpi-val" id="clanKpiTotal">—</div></div>
-        <div class="kpi" style="--acc:#4ade80;"><div class="kpi-lbl">1-я очередь (Топ+Костяк)</div><div class="kpi-val pos" id="clanKpiQ1">—</div></div>
-        <div class="kpi" style="--acc:#fbbf24;"><div class="kpi-lbl">Средний WN8</div><div class="kpi-val" style="color:var(--gold);" id="clanKpiWn8">—</div></div>
+        <div class="kpi" style="--acc:#4ade80;"><div class="kpi-lbl">Топ в роте (от 5 боёв)</div><div class="kpi-val pos" id="clanKpiQ1">—</div></div>
+        <div class="kpi" style="--acc:#fbbf24;"><div class="kpi-lbl">Средний WN8 (рандом)</div><div class="kpi-val" style="color:var(--gold);" id="clanKpiWn8">—</div></div>
         <div class="kpi" style="--acc:#c084fc;"><div class="kpi-lbl">Боёв в режиме</div><div class="kpi-val purple" id="clanKpiReplays">—</div></div>
       </div>
 
@@ -435,9 +435,10 @@
       <div class="controls" style="margin-bottom:10px;">
         <div class="tab-row" id="clanQueueTabs">
           <button class="tab active-gold" data-clan-q="all">Все (—)</button>
-          <button class="tab" data-clan-q="1">1-я очередь (—)</button>
-          <button class="tab" data-clan-q="2">2-я очередь (—)</button>
-          <button class="tab" data-clan-q="risk">Под вопросом (—)</button>
+          <button class="tab" data-clan-q="green">🟢 Топ в роте (—)</button>
+          <button class="tab" data-clan-q="yellow">🟡 Норма (—)</button>
+          <button class="tab" data-clan-q="red">🔴 Слабо (—)</button>
+          <button class="tab" data-clan-q="none">⚪ Без оценки (—)</button>
         </div>
         <input class="search" id="clanSearchInput" type="text" placeholder="🔍 Поиск по нику..." style="min-width:200px;max-width:260px;" />
       </div>
@@ -1495,6 +1496,25 @@
       }
     }
 
+    function evalClanStatus(battles, eff, mode) {
+      if (!battles || battles <= 0) {
+        return { tier: 'none', label: 'Нет боёв', bg: 'rgba(148,163,184,0.03)', color: '#64748b' };
+      }
+      if (battles < 5) {
+        return { tier: 'none', label: `Проверка (${battles}/5)`, bg: 'rgba(56,189,248,0.05)', color: '#7dd3fc' };
+      }
+      const isT8 = mode === 'skirmish8';
+      const hi = isT8 ? 1700 : 2400;
+      const mid = isT8 ? 1100 : 1500;
+      if (eff >= hi) {
+        return { tier: 'green', label: '🟢 Топ в роте', bg: 'rgba(34,197,94,0.10)', color: '#4ade80' };
+      }
+      if (eff >= mid) {
+        return { tier: 'yellow', label: '🟡 Норма / Добор', bg: 'rgba(250,204,21,0.10)', color: '#facc15' };
+      }
+      return { tier: 'red', label: '🔴 Слабо в роте', bg: 'rgba(248,113,113,0.11)', color: '#f87171' };
+    }
+
     function renderClanTable() {
       const data = clanState.data;
       if (!data || !data.players) return;
@@ -1502,7 +1522,6 @@
       const mb = s.mode_battles || {};
       const curMode = clanState.mode;
       document.getElementById('clanKpiTotal').textContent = s.total ?? '—';
-      document.getElementById('clanKpiQ1').textContent = s.q1 ?? '—';
       document.getElementById('clanKpiWn8').textContent = s.avg_wn8 ?? '—';
       document.getElementById('clanKpiReplays').textContent = mb[curMode] ?? 0;
 
@@ -1519,17 +1538,26 @@
         if (el) el.textContent = `${lbl} (${mb[k] ?? 0})`;
       });
 
-      document.querySelector('[data-clan-q="all"]').textContent = `Все (${s.total || 0})`;
-      document.querySelector('[data-clan-q="1"]').textContent = `1-я очередь (${s.q1 || 0})`;
-      document.querySelector('[data-clan-q="2"]').textContent = `2-я очередь (${s.q2 || 0})`;
-      document.querySelector('[data-clan-q="risk"]').textContent = `Под вопросом (${s.risk || 0})`;
+      const counts = { all: data.players.length, green: 0, yellow: 0, red: 0, none: 0 };
+      const enriched = data.players.map(p => {
+        const mData = (p.modes && p.modes[curMode]) || { replay: {}, tanks: [] };
+        const r = mData.replay || {};
+        const st = evalClanStatus(r.battles || 0, r.eff || 0, curMode);
+        counts[st.tier] += 1;
+        return { p, mData, r, st };
+      });
+
+      document.getElementById('clanKpiQ1').textContent = counts.green;
+      document.querySelector('[data-clan-q="all"]').textContent = `Все (${counts.all})`;
+      document.querySelector('[data-clan-q="green"]').textContent = `🟢 Топ в роте (${counts.green})`;
+      document.querySelector('[data-clan-q="yellow"]').textContent = `🟡 Норма (${counts.yellow})`;
+      document.querySelector('[data-clan-q="red"]').textContent = `🔴 Слабо (${counts.red})`;
+      document.querySelector('[data-clan-q="none"]').textContent = `⚪ Без оценки (${counts.none})`;
 
       const q = clanState.queue;
       const srch = clanState.search.trim().toLowerCase();
-      const list = data.players.filter(p => {
-        if (q === '1' && !p.queue.startsWith('1-я')) return false;
-        if (q === '2' && !p.queue.startsWith('2-я')) return false;
-        if (q === 'risk' && !p.queue.startsWith('Под вопросом')) return false;
+      const list = enriched.filter(({ p, st }) => {
+        if (q !== 'all' && st.tier !== q) return false;
         if (srch && !p.nick.toLowerCase().includes(srch)) return false;
         return true;
       });
@@ -1541,24 +1569,17 @@
       }
 
       const html = [];
-      for (const p of list) {
-        let bg = 'rgba(148,163,184,0.04)', qCol = '#94a3b8';
-        if (p.queue.startsWith('1-я')) { bg = 'rgba(34,197,94,0.10)'; qCol = '#4ade80'; }
-        else if (p.queue.startsWith('2-я')) { bg = 'rgba(250,204,21,0.10)'; qCol = '#facc15'; }
-        else if (p.queue.startsWith('Под вопросом')) { bg = 'rgba(248,113,113,0.11)'; qCol = '#f87171'; }
-
-        const mData = (p.modes && p.modes[curMode]) || { replay: {}, tanks: [] };
+      for (const { p, mData, r, st } of list) {
         const tanks = mData.tanks || [];
         const hasTanks = tanks.length > 0;
         const isOpen = hasTanks && clanState.expanded.has(p.nick);
         const arrow = hasTanks ? (isOpen ? '▼ ' : '▶ ') : '<span style="opacity:.35">• </span>';
-        const r = mData.replay || {};
         const fv = v => (r.battles > 0 ? v : '—');
 
         html.push(`
-          <tr data-clan-nick="${esc(p.nick)}" style="background:${bg};cursor:${hasTanks ? 'pointer' : 'default'};">
+          <tr data-clan-nick="${esc(p.nick)}" style="background:${st.bg};cursor:${hasTanks ? 'pointer' : 'default'};">
             <td style="font-weight:700;color:#f8fafc;">${arrow}${esc(p.nick)}</td>
-            <td style="color:${qCol};font-weight:600;">${esc(p.queue)}</td>
+            <td style="color:${st.color};font-weight:600;">${esc(st.label)}</td>
             <td style="color:#cbd5e1;">${esc(p.role)}</td>
             <td class="num" style="font-weight:700;">${p.wn8}</td>
             <td class="num">${p.t10_wr}%</td>
