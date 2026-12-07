@@ -1509,6 +1509,24 @@
       }
     }
 
+    function formatRoleBadge(role) {
+      const r = String(role || '').trim();
+      const map = {
+        'Командующий': { icon: '★★★', bg: 'rgba(251,191,36,0.18)', bd: 'rgba(251,191,36,0.55)', col: '#fde68a' },
+        'Заместитель командующего': { icon: '★★', bg: 'rgba(245,158,11,0.16)', bd: 'rgba(245,158,11,0.48)', col: '#fcd34d' },
+        'Офицер штаба': { icon: '★', bg: 'rgba(56,189,248,0.15)', bd: 'rgba(56,189,248,0.45)', col: '#7dd3fc' },
+        'Командир подразделения': { icon: '◈', bg: 'rgba(192,132,252,0.15)', bd: 'rgba(192,132,252,0.45)', col: '#d8b4fe' },
+        'Офицер по кадрам': { icon: '◆', bg: 'rgba(52,211,153,0.14)', bd: 'rgba(52,211,153,0.42)', col: '#6ee7b7' },
+        'Офицер разведки': { icon: '✦', bg: 'rgba(96,165,250,0.14)', bd: 'rgba(96,165,250,0.42)', col: '#93c5fd' },
+        'Младший офицер': { icon: '▲▲', bg: 'rgba(148,163,184,0.14)', bd: 'rgba(148,163,184,0.38)', col: '#e2e8f0' },
+        'Боец': { icon: '▲', bg: 'rgba(148,163,184,0.08)', bd: 'rgba(148,163,184,0.22)', col: '#cbd5e1' },
+        'Резервист': { icon: '▬', bg: 'rgba(100,116,139,0.10)', bd: 'rgba(100,116,139,0.25)', col: '#94a3b8' },
+        'Новобранец': { icon: '▫', bg: 'rgba(100,116,139,0.08)', bd: 'rgba(100,116,139,0.20)', col: '#94a3b8' },
+      };
+      const st = map[r] || { icon: '•', bg: 'rgba(100,116,139,0.08)', bd: 'rgba(100,116,139,0.2)', col: '#94a3b8' };
+      return `<span style="display:inline-flex;align-items:center;gap:5px;padding:2px 7px;border-radius:6px;background:${st.bg};border:1px solid ${st.bd};color:${st.col};font-size:11.5px;font-weight:600;white-space:nowrap;"><span style="letter-spacing:-1px;font-size:10px;">${st.icon}</span>${esc(r)}</span>`;
+    }
+
     function evalClanStatus(battles, eff, mode) {
       if (!battles || battles <= 0) {
         return { tier: 'none', label: 'Нет боёв', bg: 'rgba(148,163,184,0.03)', color: '#64748b' };
@@ -1593,7 +1611,7 @@
           <tr data-clan-nick="${esc(p.nick)}" style="background:${st.bg};cursor:${hasTanks ? 'pointer' : 'default'};">
             <td style="font-weight:700;color:#f8fafc;">${arrow}${esc(p.nick)}</td>
             <td style="color:${st.color};font-weight:600;">${esc(st.label)}</td>
-            <td style="color:#cbd5e1;">${esc(p.role)}</td>
+            <td>${formatRoleBadge(p.role)}</td>
             <td class="num" style="font-weight:700;">${p.wn8}</td>
             <td class="num">${p.t10_wr}%</td>
             <td class="num" style="font-weight:700;">${fv(r.battles)}</td>
