@@ -1680,15 +1680,17 @@
         if (el) el.textContent = `${lbl} (${mb[k] ?? 0})`;
       });
 
-      const counts = { all: data.players.length, green: 0, yellow: 0, red: 0, none: 0 };
-      const enriched = data.players.map(p => {
+      const onlyPlayed = clanState.period !== 'all';
+      const enrichedAll = data.players.map(p => {
         const r = fmtS(overall[p.nick]);
         const tMap = byTank[p.nick] || {};
         const tanks = Object.entries(tMap).map(([tn, ts]) => ({ tank: tn, ...fmtS(ts) })).sort((a, b) => b.eff - a.eff);
         const st = evalClanStatus(r.battles || 0, r.eff || 0, curMode);
-        counts[st.tier] += 1;
         return { p, tanks, r, st };
       });
+      const enriched = onlyPlayed ? enrichedAll.filter(item => item.r.battles > 0) : enrichedAll;
+      const counts = { all: enriched.length, green: 0, yellow: 0, red: 0, none: 0 };
+      for (const item of enriched) counts[item.st.tier] += 1;
 
       document.getElementById('clanKpiQ1').textContent = counts.green;
       document.querySelector('[data-clan-q="all"]').textContent = `Все (${counts.all})`;
