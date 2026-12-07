@@ -318,7 +318,11 @@
 </head>
 <body>
   <div class="wrap">
-    <div class="card">
+    <div style="display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap;align-items:center;">
+      <button class="tab active-cyan" id="siteNavRaccoon" data-site-page="raccoon" style="font-size:13px;padding:8px 14px;">🦝 Рецепты Енота</button>
+      <button class="tab" id="siteNavClan" data-site-page="clan" style="font-size:13px;padding:8px 14px;">🛡 Клан [O_YES] — Вылазки и ГК</button>
+    </div>
+    <div class="card" id="raccoonCard">
       <div class="head">
         <div>
           <div class="title">🦝 Объединённая база рецептов Енота Матраса (LeBwa + WotStat)</div>
@@ -392,6 +396,61 @@
             </tr>
           </thead>
           <tbody id="tbody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card" id="clanCard" style="display:none;">
+      <div class="head">
+        <div>
+          <div class="title">🛡 Клан [O_YES] _The Cartel_ — Состав, Вылазки и ГК</div>
+          <div class="sub" id="clanSub">Загрузка базы клана... • Полезн. = Урон + 0.5×Натанк + 0.7×Ассист</div>
+        </div>
+        <div class="controls">
+          <label class="btn" style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;">
+            📂 Загрузить CSV реплеев
+            <input type="file" id="clanCsvUpload" accept=".csv" style="display:none;">
+          </label>
+        </div>
+      </div>
+
+      <div class="kpi-grid">
+        <div class="kpi" style="--acc:#38bdf8;"><div class="kpi-lbl">Всего в клане</div><div class="kpi-val" id="clanKpiTotal">—</div></div>
+        <div class="kpi" style="--acc:#4ade80;"><div class="kpi-lbl">1-я очередь (Топ+Костяк)</div><div class="kpi-val pos" id="clanKpiQ1">—</div></div>
+        <div class="kpi" style="--acc:#fbbf24;"><div class="kpi-lbl">Средний WN8</div><div class="kpi-val" style="color:var(--gold);" id="clanKpiWn8">—</div></div>
+        <div class="kpi" style="--acc:#c084fc;"><div class="kpi-lbl">Разобрано реплеев</div><div class="kpi-val purple" id="clanKpiReplays">—</div></div>
+      </div>
+
+      <div class="controls" style="margin-bottom:10px;">
+        <div class="tab-row" id="clanQueueTabs">
+          <button class="tab active-gold" data-clan-q="all">Все (—)</button>
+          <button class="tab" data-clan-q="1">1-я очередь (—)</button>
+          <button class="tab" data-clan-q="2">2-я очередь (—)</button>
+          <button class="tab" data-clan-q="risk">Под вопросом (—)</button>
+        </div>
+        <input class="search" id="clanSearchInput" type="text" placeholder="🔍 Поиск по нику..." style="min-width:200px;max-width:260px;" />
+      </div>
+
+      <div class="tbl-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Ник / Танк</th>
+              <th>Очередь</th>
+              <th>Должность</th>
+              <th class="num">WN8</th>
+              <th class="num">X ур. %</th>
+              <th class="num">Бои (Р)</th>
+              <th class="num">Поб</th>
+              <th class="num">Пораж</th>
+              <th class="num">Ср. урон</th>
+              <th class="num">Натанк.</th>
+              <th class="num">Ассист</th>
+              <th class="num">Фраги</th>
+              <th class="num">Полезн.</th>
+            </tr>
+          </thead>
+          <tbody id="clanTbody"></tbody>
         </table>
       </div>
     </div>
@@ -1397,6 +1456,197 @@
     };
     document.getElementById('pickerSearch').oninput = (e) => renderIngredientPicker(e.target.value);
 
+    const clanState = {
+      page: localStorage.getItem('rw_site_page') || 'raccoon',
+      data: null,
+      queue: 'all',
+      search: '',
+      expanded: new Set(),
+    };
+
+    function applySitePage() {
+      const isClan = clanState.page === 'clan';
+      document.getElementById('siteNavRaccoon').classList.toggle('active-cyan', !isClan);
+      document.getElementById('siteNavClan').classList.toggle('active-gold', isClan);
+      document.getElementById('raccoonCard').style.display = isClan ? 'none' : 'block';
+      document.getElementById('clanCard').style.display = isClan ? 'block' : 'none';
+      if (isClan && !clanState.data) loadClanJson();
+    }
+
+    async function loadClanJson() {
+      try {
+        const r = await fetch('./clan_data.json?t=' + Date.now());
+        clanState.data = await r.json();
+        renderClanTable();
+      } catch (e) {
+        document.getElementById('clanTbody').innerHTML = '<tr><td colspan="13" style="text-align:center;color:#f87171;">Не удалось загрузить clan_data.json</td></tr>';
+      }
+    }
+
+    function renderClanTable() {
+      const data = clanState.data;
+      if (!data || !data.players) return;
+      const s = data.summary || {};
+      document.getElementById('clanKpiTotal').textContent = s.total ?? '—';
+      document.getElementById('clanKpiQ1').textContent = s.q1 ?? '—';
+      document.getElementById('clanKpiWn8').textContent = s.avg_wn8 ?? '—';
+      document.getElementById('clanKpiReplays').textContent = s.parsed_battles ?? 0;
+
+      document.querySelector('[data-clan-q="all"]').textContent = `Все (${s.total || 0})`;
+      document.querySelector('[data-clan-q="1"]').textContent = `1-я очередь (${s.q1 || 0})`;
+      document.querySelector('[data-clan-q="2"]').textContent = `2-я очередь (${s.q2 || 0})`;
+      document.querySelector('[data-clan-q="risk"]').textContent = `Под вопросом (${s.risk || 0})`;
+
+      const q = clanState.queue;
+      const srch = clanState.search.trim().toLowerCase();
+      const list = data.players.filter(p => {
+        if (q === '1' && !p.queue.startsWith('1-я')) return false;
+        if (q === '2' && !p.queue.startsWith('2-я')) return false;
+        if (q === 'risk' && !p.queue.startsWith('Под вопросом')) return false;
+        if (srch && !p.nick.toLowerCase().includes(srch)) return false;
+        return true;
+      });
+
+      const tbody = document.getElementById('clanTbody');
+      if (!list.length) {
+        tbody.innerHTML = '<tr><td colspan="13" style="text-align:center;color:#94a3b8;padding:18px;">Нет игроков по фильтру</td></tr>';
+        return;
+      }
+
+      const html = [];
+      for (const p of list) {
+        let bg = 'rgba(148,163,184,0.04)', qCol = '#94a3b8';
+        if (p.queue.startsWith('1-я')) { bg = 'rgba(34,197,94,0.10)'; qCol = '#4ade80'; }
+        else if (p.queue.startsWith('2-я')) { bg = 'rgba(250,204,21,0.10)'; qCol = '#facc15'; }
+        else if (p.queue.startsWith('Под вопросом')) { bg = 'rgba(248,113,113,0.11)'; qCol = '#f87171'; }
+
+        const hasTanks = p.tanks && p.tanks.length > 0;
+        const isOpen = hasTanks && clanState.expanded.has(p.nick);
+        const arrow = hasTanks ? (isOpen ? '▼ ' : '▶ ') : '<span style="opacity:.35">• </span>';
+        const r = p.replay || {};
+        const fv = v => (r.battles > 0 ? v : '—');
+
+        html.push(`
+          <tr data-clan-nick="${esc(p.nick)}" style="background:${bg};cursor:${hasTanks ? 'pointer' : 'default'};">
+            <td style="font-weight:700;color:#f8fafc;">${arrow}${esc(p.nick)}</td>
+            <td style="color:${qCol};font-weight:600;">${esc(p.queue)}</td>
+            <td style="color:#cbd5e1;">${esc(p.role)}</td>
+            <td class="num" style="font-weight:700;">${p.wn8}</td>
+            <td class="num">${p.t10_wr}%</td>
+            <td class="num" style="font-weight:700;">${fv(r.battles)}</td>
+            <td class="num" style="color:#4ade80;">${fv(r.wins)}</td>
+            <td class="num" style="color:#f87171;">${fv(r.losses)}</td>
+            <td class="num">${fv(r.dmg)}</td>
+            <td class="num">${fv(r.blk)}</td>
+            <td class="num">${fv(r.ast)}</td>
+            <td class="num">${fv(r.frags)}</td>
+            <td class="num" style="font-weight:800;color:#fbbf24;">${fv(r.eff)}</td>
+          </tr>
+        `);
+
+        if (isOpen) {
+          for (const t of p.tanks) {
+            html.push(`
+              <tr style="background:#0f172a;color:#cbd5e1;">
+                <td style="padding-left:24px;color:#22d3ee;">↳ ${esc(t.tank)}</td>
+                <td colspan="4" style="font-size:11px;color:#64748b;">Показатели на этом танке (по убыванию Полезн.)</td>
+                <td class="num">${t.battles}</td>
+                <td class="num" style="color:#4ade80;">${t.wins}</td>
+                <td class="num" style="color:#f87171;">${t.losses}</td>
+                <td class="num">${t.dmg}</td>
+                <td class="num">${t.blk}</td>
+                <td class="num">${t.ast}</td>
+                <td class="num">${t.frags}</td>
+                <td class="num" style="font-weight:700;color:#fbbf24;">${t.eff}</td>
+              </tr>
+            `);
+          }
+        }
+      }
+      tbody.innerHTML = html.join('');
+      tbody.querySelectorAll('tr[data-clan-nick]').forEach(tr => {
+        tr.onclick = () => {
+          const nick = tr.dataset.clanNick;
+          if (clanState.expanded.has(nick)) clanState.expanded.delete(nick);
+          else clanState.expanded.add(nick);
+          renderClanTable();
+        };
+      });
+    }
+
+    document.querySelectorAll('[data-site-page]').forEach(btn => {
+      btn.onclick = () => {
+        clanState.page = btn.dataset.sitePage;
+        localStorage.setItem('rw_site_page', clanState.page);
+        applySitePage();
+      };
+    });
+
+    document.querySelectorAll('#clanQueueTabs [data-clan-q]').forEach(btn => {
+      btn.onclick = () => {
+        clanState.queue = btn.dataset.clanQ;
+        document.querySelectorAll('#clanQueueTabs [data-clan-q]').forEach(b => b.classList.toggle('active-gold', b === btn));
+        renderClanTable();
+      };
+    });
+
+    document.getElementById('clanSearchInput').oninput = (e) => {
+      clanState.search = e.target.value || '';
+      renderClanTable();
+    };
+
+    document.getElementById('clanCsvUpload').onchange = async (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file || !clanState.data) return;
+      const text = await file.text();
+      const lines = text.replace(/^\uFEFF/, '').split(/\r?\n/).filter(Boolean);
+      if (lines.length < 2) return;
+      const hdr = lines[0].split(';').map(x => x.trim());
+      const idx = name => hdr.indexOf(name);
+      const isByTank = idx('Танк') !== -1;
+      const byNick = new Map();
+      for (let i = 1; i < lines.length; i++) {
+        const cols = lines[i].split(';');
+        const nick = (cols[idx('Ник')] || '').trim();
+        if (!nick) continue;
+        const rec = {
+          tank: isByTank ? (cols[idx('Танк')] || '').trim() : '',
+          battles: Number(cols[idx('Бои')] || 0),
+          wins: Number(cols[idx('Поб')] || 0),
+          losses: Number(cols[idx('Пораж')] || 0),
+          dmg: Number(cols[idx('Ср. урон')] || 0),
+          blk: Number(cols[idx('Натанк.')] || 0),
+          ast: Number(cols[idx('Ассист')] || 0),
+          frags: Number(String(cols[idx('Фраги')] || 0).replace(',', '.')),
+          eff: Number(cols[idx('Полезность')] || 0),
+        };
+        if (!byNick.has(nick)) byNick.set(nick, []);
+        byNick.get(nick).push(rec);
+      }
+      for (const p of clanState.data.players) {
+        const list = byNick.get(p.nick);
+        if (!list) continue;
+        if (isByTank) {
+          p.tanks = list.sort((a, b) => b.eff - a.eff);
+          const tb = list.reduce((s, x) => s + x.battles, 0) || 1;
+          p.replay = {
+            battles: tb,
+            wins: list.reduce((s, x) => s + x.wins, 0),
+            losses: list.reduce((s, x) => s + x.losses, 0),
+            dmg: Math.round(list.reduce((s, x) => s + x.dmg * x.battles, 0) / tb),
+            blk: Math.round(list.reduce((s, x) => s + x.blk * x.battles, 0) / tb),
+            ast: Math.round(list.reduce((s, x) => s + x.ast * x.battles, 0) / tb),
+            frags: Number((list.reduce((s, x) => s + x.frags * x.battles, 0) / tb).toFixed(1)),
+            eff: Math.round(list.reduce((s, x) => s + x.eff * x.battles, 0) / tb),
+          };
+        } else {
+          p.replay = list[0];
+        }
+      }
+      renderClanTable();
+    };
+
+    applySitePage();
     loadData(false);
   </script>
 </body>
