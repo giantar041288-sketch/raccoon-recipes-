@@ -432,7 +432,7 @@
 
       <div class="kpi-grid">
         <div class="kpi" style="--acc:#38bdf8;"><div class="kpi-lbl">Всего в клане</div><div class="kpi-val" id="clanKpiTotal">—</div></div>
-        <div class="kpi" style="--acc:#4ade80;"><div class="kpi-lbl">Топ в роте (от 5 боёв)</div><div class="kpi-val pos" id="clanKpiQ1">—</div></div>
+        <div class="kpi" style="--acc:#4ade80;"><div class="kpi-lbl">Хорошо (от 5 боёв)</div><div class="kpi-val pos" id="clanKpiQ1">—</div></div>
         <div class="kpi" style="--acc:#fbbf24;"><div class="kpi-lbl">Средний WN8 (рандом)</div><div class="kpi-val" style="color:var(--gold);" id="clanKpiWn8">—</div></div>
         <div class="kpi" style="--acc:#c084fc;"><div class="kpi-lbl">Боёв в режиме</div><div class="kpi-val purple" id="clanKpiReplays">—</div></div>
       </div>
@@ -459,8 +459,8 @@
       <div class="controls" style="margin-bottom:10px;">
         <div class="tab-row" id="clanQueueTabs">
           <button class="tab active-gold" data-clan-q="all">Все (—)</button>
-          <button class="tab" data-clan-q="green">🟢 Топ в роте (—)</button>
-          <button class="tab" data-clan-q="yellow">🟡 Норма (—)</button>
+          <button class="tab" data-clan-q="green">🟢 Хорошо (—)</button>
+          <button class="tab" data-clan-q="yellow">🟡 Норм (—)</button>
           <button class="tab" data-clan-q="red">🔴 Слабо (—)</button>
           <button class="tab" data-clan-q="none">⚪ Без оценки (—)</button>
         </div>
@@ -1600,12 +1600,12 @@
       const hi = isT8 ? 1700 : 2400;
       const mid = isT8 ? 1100 : 1500;
       if (eff >= hi) {
-        return { tier: 'green', label: '🟢 Топ в роте', bg: 'rgba(34,197,94,0.10)', color: '#4ade80' };
+        return { tier: 'green', label: '🟢 Хорошо', bg: 'rgba(34,197,94,0.10)', color: '#4ade80' };
       }
       if (eff >= mid) {
-        return { tier: 'yellow', label: '🟡 Норма / Добор', bg: 'rgba(250,204,21,0.10)', color: '#facc15' };
+        return { tier: 'yellow', label: '🟡 Норм', bg: 'rgba(250,204,21,0.10)', color: '#facc15' };
       }
-      return { tier: 'red', label: '🔴 Слабо в роте', bg: 'rgba(248,113,113,0.11)', color: '#f87171' };
+      return { tier: 'red', label: '🔴 Слабо', bg: 'rgba(248,113,113,0.11)', color: '#f87171' };
     }
 
     function clanBattleInPeriod(dtStr) {
@@ -1711,8 +1711,8 @@
 
       document.getElementById('clanKpiQ1').textContent = counts.green;
       document.querySelector('[data-clan-q="all"]').textContent = `Все (${counts.all})`;
-      document.querySelector('[data-clan-q="green"]').textContent = `🟢 Топ в роте (${counts.green})`;
-      document.querySelector('[data-clan-q="yellow"]').textContent = `🟡 Норма (${counts.yellow})`;
+      document.querySelector('[data-clan-q="green"]').textContent = `🟢 Хорошо (${counts.green})`;
+      document.querySelector('[data-clan-q="yellow"]').textContent = `🟡 Норм (${counts.yellow})`;
       document.querySelector('[data-clan-q="red"]').textContent = `🔴 Слабо (${counts.red})`;
       document.querySelector('[data-clan-q="none"]').textContent = `⚪ Без оценки (${counts.none})`;
 
