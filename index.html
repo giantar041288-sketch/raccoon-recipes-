@@ -1746,7 +1746,12 @@
       const bt = Number(common.bonusType || b0.battleType || 0);
       if (bt === 13) return 'globalmap';
       if (bt === 21) return 'advance';
-      if (bt === 20) return teamSize <= 10 ? 'skirmish8' : 'skirmish10';
+      if (bt === 20) {
+        const div = Number(common.division || 0);
+        if (div === 8) return 'skirmish8';
+        if (div === 10) return 'skirmish10';
+        return teamSize <= 10 ? 'skirmish8' : 'skirmish10';
+      }
       return 'other';
     }
 
