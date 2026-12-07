@@ -1785,10 +1785,10 @@
             for (const hv of Object.values(hdrVehs)) {
               if (hv && hv.name) nickTank[hv.name] = shortTank(hv.vehicleType);
             }
-            for (const vlist of Object.values(bres.vehicles || {})) {
+            for (const [vehId, vlist] of Object.entries(bres.vehicles || {})) {
               const v = Array.isArray(vlist) ? vlist[0] : vlist;
               if (!v) continue;
-              const pi = pmeta[String(v.accountDBID || '')] || {};
+              const pi = pmeta[String(vehId)] || pmeta[String(v.accountDBID || '')] || {};
               if (ownerTeam !== null && pi.team !== ownerTeam) continue;
               if (pi.clanAbbrev !== 'O_YES') continue;
               const nick = pi.name;
