@@ -487,12 +487,12 @@
               <th class="num" data-clan-sort="blk" style="cursor:pointer;user-select:none;" title="Средний натанкованный урон">Танк. ⇅</th>
               <th class="num" data-clan-sort="ast" style="cursor:pointer;user-select:none;" title="Средний ассист">Асс. ⇅</th>
               <th class="num" data-clan-sort="frags" style="cursor:pointer;user-select:none;" title="Средние фраги">Фраг ⇅</th>
-              <th class="num" data-clan-sort="eff" style="cursor:pointer;user-select:none;" title="Полезность = Урон + 0.5×Натанк + 0.7×Ассист">Пол. ⇅</th>
               <th class="num" data-clan-sort="shots" style="cursor:pointer;user-select:none;" title="Всего выстрелов">Выст ⇅</th>
               <th class="num" data-clan-sort="pen" style="cursor:pointer;user-select:none;" title="Пробитий">Проб ⇅</th>
               <th class="num" data-clan-sort="nopen" style="cursor:pointer;user-select:none;" title="Попал, но не пробил (рикошет / броня)">Непр ⇅</th>
               <th class="num" data-clan-sort="miss" style="cursor:pointer;user-select:none;" title="Промахи (выстрелы мимо танка / пустые блайнды)">Пром ⇅</th>
               <th class="num" data-clan-sort="pen_pct" style="cursor:pointer;user-select:none;" title="Процент пробитий от всех выстрелов">Пр.% ⇅</th>
+              <th class="num" data-clan-sort="eff" style="cursor:pointer;user-select:none;" title="Полезность = Урон + 0.5×Натанк + 0.7×Ассист">Пол. ⇅</th>
             </tr>
           </thead>
           <tbody id="clanTbody"></tbody>
@@ -1776,12 +1776,12 @@
             <td class="num">${fv(r.blk)}</td>
             <td class="num">${fv(r.ast)}</td>
             <td class="num">${fv(r.frags)}</td>
-            <td class="num" style="font-weight:800;color:#fbbf24;">${fv(r.eff)}</td>
             <td class="num" title="${r.shots > 0 ? `Попал: ${r.hits} • Промахи: ${Math.max(0, r.shots - r.hits)}` : ''}">${fs(r.shots)}</td>
             <td class="num" style="color:#4ade80;">${fs(r.pen)}</td>
             <td class="num" style="color:#fb923c;">${fs(r.nopen)}</td>
             <td class="num" style="color:#94a3b8;">${fs(r.miss)}</td>
             <td class="num" style="font-weight:600;color:${r.shots > 0 ? penColor(r.pen_pct) : ''};">${r.shots > 0 ? r.pen_pct + '%' : '—'}</td>
+            <td class="num" style="font-weight:800;color:#fbbf24;">${fv(r.eff)}</td>
           </tr>
         `);
 
@@ -1799,12 +1799,12 @@
                 <td class="num">${t.blk}</td>
                 <td class="num">${t.ast}</td>
                 <td class="num">${t.frags}</td>
-                <td class="num" style="font-weight:700;color:#fbbf24;">${t.eff}</td>
                 <td class="num" title="${t.shots > 0 ? `Попал: ${t.hits} • Промахи: ${Math.max(0, t.shots - t.hits)}` : ''}">${t.shots > 0 ? t.shots : '—'}</td>
                 <td class="num" style="color:#4ade80;">${t.shots > 0 ? t.pen : '—'}</td>
                 <td class="num" style="color:#fb923c;">${t.shots > 0 ? t.nopen : '—'}</td>
                 <td class="num" style="color:#94a3b8;">${t.shots > 0 ? t.miss : '—'}</td>
                 <td class="num" style="color:${t.shots > 0 ? penColor(t.pen_pct) : ''};">${t.shots > 0 ? t.pen_pct + '%' : '—'}</td>
+                <td class="num" style="font-weight:700;color:#fbbf24;">${t.eff}</td>
               </tr>
             `);
           }
