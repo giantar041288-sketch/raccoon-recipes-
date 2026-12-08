@@ -159,10 +159,10 @@
     .slots-label { font-size: 12px; color: var(--muted); font-weight: 600; margin-right: 4px; }
     .slot-box {
       position: relative;
-      width: 82px;
-      min-width: 82px;
-      height: 76px;
-      padding: 6px 4px;
+      width: 96px;
+      min-width: 96px;
+      height: 82px;
+      padding: 5px 4px;
       border-radius: 10px;
       border: 1.5px dashed #475569;
       background: #111827;
@@ -171,7 +171,7 @@
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      gap: 3px;
+      gap: 2px;
       cursor: pointer;
       transition: .15s;
       user-select: none;
@@ -823,7 +823,7 @@
           el.className = 'slot-box ' + (s.exclude ? 'excluded' : 'filled') + isAct;
           const qtyTxt = s.qty === null ? 'Любое' : fmtInt(s.qty);
           const badge = s.exclude ? `<span class="slot-excl-badge">НЕ</span>` : '';
-          el.innerHTML = `${badge}<img class="slot-icon" src="${esc(getTagIconUrl(s.tag))}" onerror="this.src='${WOTSTAT_FALLBACK_ICON}'" alt=""><span class="slot-qty" style="${s.exclude ? 'color:#fca5a5;' : ''}">${esc(qtyTxt)}</span><button class="slot-clear" data-clear="${i}" title="Убрать">✕</button>`;
+          el.innerHTML = `${badge}<img class="slot-icon" src="${esc(getTagIconUrl(s.tag))}" onerror="this.src='${WOTSTAT_FALLBACK_ICON}'" alt=""><span class="slot-name" style="max-width:88px;">${esc(s.label)}</span><span class="slot-qty" style="${s.exclude ? 'color:#fca5a5;' : ''}">${esc(qtyTxt)}</span><button class="slot-clear" data-clear="${i}" title="Убрать">✕</button>`;
           el.title = `${s.exclude ? 'Исключено: ' : ''}${s.label} (${qtyTxt})`;
         }
       }
