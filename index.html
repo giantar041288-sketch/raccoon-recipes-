@@ -410,6 +410,7 @@
           <button class="tab" data-risk="100">100% верняки</button>
           <button class="tab active-cyan" data-risk="75">75–99%</button>
           <button class="tab" data-risk="50">50–74%</button>
+          <button class="tab" data-risk="0">Все рецепты</button>
         </div>
         <button class="tab active-cyan" id="btnHideServer">🚫 Без серверных</button>
         <button class="tab active-gold" id="btnGroup">🧩 Группировать рецепты</button>
@@ -585,7 +586,12 @@
       raw: null,
       goal: localStorage.getItem('rw_goal') || 'all',
       goalExclude: localStorage.getItem('rw_goal_excl') || '',
-      risk: (() => { const v = Number(localStorage.getItem('rw_risk') || 75); return v === 70 ? 75 : (v || 75); })(),
+      risk: (() => {
+        const raw = localStorage.getItem('rw_risk');
+        if (raw === '0') return 0;
+        const v = Number(raw || 75);
+        return v === 70 ? 75 : (v || 75);
+      })(),
       hideServer: localStorage.getItem('rw_hide_server') !== '0',
       groupSimilar: localStorage.getItem('rw_group') !== '0',
       onlyProfit: localStorage.getItem('rw_only_profit') === '1',
@@ -960,6 +966,7 @@
           } else {
             closePicker();
           }
+          fetchWotStatBySlots();
           render();
         };
       });
@@ -1138,8 +1145,9 @@
           return true;
         }
         if (state.hideServer && r.is_server) return false;
-        if (r.total_raids < 3 && (state.hideServer || !r.is_server)) return false;
+        if (state.risk > 0 && r.total_raids < 3 && (state.hideServer || !r.is_server)) return false;
         if (!matchesSlots(r)) return false;
+        if (state.risk === 0) return true;
         if (!state.hideServer && r.is_server && state.risk === 100) return true;
         if (state.risk === 100) return r.chance >= 99.9;
         if (state.risk === 75) return r.chance >= 75 && r.chance < 99.9;
@@ -1470,6 +1478,63 @@
       }
     }
 
+    const _fetchedSlotQueries = new Set();
+    async function fetchWotStatBySlots() {
+      if (!state.raw || !state.raw.recipes) return;
+      const tags = [...new Set(state.slots.filter(s => s && !s.exclude).map(s => String(s.tag || '').replace(/_common$/, '')))].filter(Boolean).sort();
+      if (!tags.length) return;
+      const qKey = tags.join('|');
+      if (_fetchedSlotQueries.has(qKey)) return;
+      _fetchedSlotQueries.add(qKey);
+      const conds = tags.map(t => `has(arrayMap(x -> replaceRegexpOne(x.tag, '_common$', ''), ingredients), '${t.replace(/'/g, "\\'")}')`).join(' AND ');
+      const sql = `SELECT arrayMap(x -> map('kind', x.kind, 'tag', x.tag, 'amount', x.amount), ingredients) AS ingredients, arrayMap(x -> map('kind', x.kind, 'tag', x.tag, 'amount', x.amount), rewards) AS rewards, outcomeRaids, totalRaids, toUInt8(isMastered) AS isServerRecipe, toString(recipeId) AS wsRecipeId, baseDuration FROM WOT.RaccoonRecipeOutcomesCombined WHERE region = 'RU' AND season = 'ny27' AND length(ingredients) = 3 AND ${conds} LIMIT 500`;
+      try {
+        const res = await fetch(`https://ru.wotstat.info/api/db?user=public&database=WOT&default_format=JSON&query=${encodeURIComponent(sql)}`);
+        if (!res.ok) return;
+        const json = await res.json();
+        const wsRows = json.data || [];
+        if (!wsRows.length) return;
+        const existing = new Set(state.raw.recipes.map(r => `${r.goal}|${r.ing_key}`));
+        let added = 0;
+        for (const r of wsRows) {
+          const ings = r.ingredients || [];
+          const rews = r.rewards || [];
+          const pairs = ings.map(i => [String(i.tag || '').replace(/_common$/, ''), Math.round(Number(i.amount || 0))]).sort((a, b) => a[0].localeCompare(b[0]) || (a[1] - b[1]));
+          const ingKey = pairs.map(([t, q]) => `${t}:${q}`).join('|');
+          let gkey = null;
+          for (const rw of rews) {
+            if (rw.kind === 'lootbox') { gkey = 'lootbox'; break; }
+            if (rw.tag === 'nyLootboxFragment') { gkey = 'fragment'; break; }
+            if (rw.kind === 'currency' && ['gold', 'crystal', 'freeXP', 'credits', 'equipCoin'].includes(rw.tag)) { gkey = rw.tag; break; }
+            if (rw.kind === 'resource' && ['premium', 'premiumPlus'].includes(rw.tag)) { gkey = 'premium'; break; }
+          }
+          if (!gkey) continue;
+          const mkey = `${gkey}|${ingKey}`;
+          if (existing.has(mkey)) continue;
+          existing.add(mkey);
+          const oRaids = Number(r.outcomeRaids || 0);
+          const tRaids = Math.max(1, Number(r.totalRaids || 1));
+          const ch = Math.round((oRaids / tRaids) * 1000) / 10;
+          const ingStr = ings.map(i => {
+            const amt = Math.round(Number(i.amount || 0));
+            const lbl = labelTag(i.tag);
+            return amt < 1000 ? `${lbl} ×${fmtInt(amt)}` : `${lbl} ${fmtInt(amt)}`;
+          }).join(' + ');
+          const rewStr = rews.slice(0, 3).map(rw => `${labelTag(rw.tag)} ${fmtInt(Math.round(Number(rw.amount || 0)))}`).join(', ');
+          state.raw.recipes.push({
+            goal: gkey, ing_key: ingKey, ws_recipe_id: String(r.wsRecipeId || '').trim(),
+            ingredients: ingStr, rewards: rewStr,
+            chance: ch, raids: oRaids, total_raids: tRaids,
+            lb_raids: 0, lb_total: 0, ws_raids: oRaids, ws_total: tRaids,
+            duration: Math.round(Number(r.baseDuration || 0)),
+            is_server: Boolean(r.isServerRecipe), sources: ['WotStat'], source_label: 'WotStat'
+          });
+          added++;
+        }
+        if (added > 0) render();
+      } catch (e) {}
+    }
+
     async function loadData(bust = false) {
       const btn = document.getElementById('btnRefresh');
       if (bust) btn.textContent = '↻ Обновление...';
@@ -1493,8 +1558,9 @@
 
     document.querySelectorAll('#riskTabs [data-risk]').forEach(b => {
       b.onclick = () => {
-        state.risk = Number(b.dataset.risk) || 75;
+        state.risk = Number(b.dataset.risk);
         localStorage.setItem('rw_risk', String(state.risk));
+        if (state.risk === 0) fetchWotStatBySlots();
         render();
       };
     });
