@@ -310,6 +310,7 @@ def build() -> dict:
                     "lb_total": lb_t,
                     "ws_raids": 0,
                     "ws_total": 0,
+                    "duration": int(r.get("duration") or 0),
                     "is_server": bool(r.get("is_server")),
                     "sources": ["LeBwa"],
                 }
@@ -325,7 +326,8 @@ def build() -> dict:
         outcomeRaids,
         totalRaids,
         toUInt8(isMastered) AS isServerRecipe,
-        toString(recipeId) AS wsRecipeId
+        toString(recipeId) AS wsRecipeId,
+        baseDuration
     FROM WOT.RaccoonRecipeOutcomesCombined
     WHERE region = 'RU' AND season = 'ny27' AND length(ingredients) = 3
       AND (isMastered OR (totalRaids >= 3 AND outcomeRaids * 100 >= totalRaids * 45))
@@ -340,6 +342,7 @@ def build() -> dict:
 
     server_ing_keys: set[tuple] = set()
     ws_total_by_ing: dict[tuple, int] = {}
+    ws_dur_by_ing: dict[tuple, int] = {}
     for r in ws_rows:
         ings = r.get("ingredients") or []
         rews = r.get("rewards") or []
@@ -350,6 +353,9 @@ def build() -> dict:
         o_raids = int(r.get("outcomeRaids") or 0)
         t_raids = max(1, int(r.get("totalRaids") or 1))
         ws_total_by_ing[key_ings] = max(ws_total_by_ing.get(key_ings, 0), t_raids)
+        dur_sec = int(round(float(r.get("baseDuration") or 0)))
+        if dur_sec > 0 and key_ings not in ws_dur_by_ing:
+            ws_dur_by_ing[key_ings] = dur_sec
 
         gkey = _ws_goal(rews)
         if not gkey:
@@ -400,6 +406,8 @@ def build() -> dict:
     for (_gk, k_ings), rec in merged.items():
         if k_ings in server_ing_keys:
             rec["is_server"] = True
+        if not rec.get("duration") and k_ings in ws_dur_by_ing:
+            rec["duration"] = ws_dur_by_ing[k_ings]
         lb_t = lb_total_by_ing.get(k_ings, rec.get("lb_total", 0))
         ws_t = ws_total_by_ing.get(k_ings, rec.get("ws_total", 0))
         rec["lb_total"] = lb_t
