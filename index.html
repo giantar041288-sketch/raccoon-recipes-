@@ -624,11 +624,63 @@
       try { localStorage.setItem('rw_favorites', JSON.stringify(state.favorites)); } catch (e) {}
     }
 
+    let _nameToTagCache = null;
+    function findTagByName(name) {
+      if (!_nameToTagCache) {
+        _nameToTagCache = new Map();
+        if (typeof TAG_NAMES !== 'undefined') {
+          for (const [k, v] of Object.entries(TAG_NAMES)) {
+            _nameToTagCache.set(String(v).toLowerCase(), k);
+          }
+        }
+        _nameToTagCache.set('серебро', 'credits');
+        _nameToTagCache.set('детали', 'equipCoin');
+        _nameToTagCache.set('комплект демонтажа', 'demountKit');
+        _nameToTagCache.set('бланк переаттестации', 'recertificationForm');
+        _nameToTagCache.set('новогодний контейнер', 'ny_2027_big');
+        _nameToTagCache.set('легендарный контейнер', 'ny_2027_tanks');
+        _nameToTagCache.set('контейнер «арсенал»', 'ny_2027_big');
+        _nameToTagCache.set('премиум', 'premium');
+      }
+      const s = String(name || '').trim().toLowerCase();
+      if (!s) return '';
+      if (_nameToTagCache.has(s)) return _nameToTagCache.get(s);
+      if (s.includes('кредит') || s.includes('серебр')) return 'credits';
+      if (s.includes('золот')) return 'gold';
+      if (s.includes('бон')) return 'crystal';
+      if (s.includes('свободн') && s.includes('опыт')) return 'freeXP';
+      if (s.includes('компонент') || s.includes('детал')) return 'equipCoin';
+      if (s.includes('фрагмент')) return 'nyLootboxFragment';
+      if (s.includes('легендарн')) return 'ny_2027_tanks';
+      if (s.includes('контейнер')) return 'ny_2027_big';
+      if (s.includes('премиум')) return 'premium';
+      if (s.includes('демонтаж')) return 'demountKit';
+      if (s.includes('переаттестац') || s.includes('переподготов')) return 'recertificationForm';
+      if (s.includes('серебру')) return 'booster_credits';
+      if (s.includes('боевому опыту')) return 'booster_xp';
+      if (s.includes('опыту экипажа')) return 'booster_free_xp_and_crew_xp';
+      if (s.includes('персональное учебное')) return 'personalBook';
+      if (s.includes('универсальное пособие')) return 'universalBook';
+      if (s.includes('универсальное руководство')) return 'universalGuide';
+      if (s.includes('универсальная брошюра')) return 'universalBrochure';
+      if (s.includes('ссср')) return 'brochure:ussr';
+      return '';
+    }
+
+    function miniIconHtml(tag) {
+      if (!tag) return '';
+      return `<img src="${esc(getTagIconUrl(tag))}" style="width:20px;height:20px;object-fit:contain;flex-shrink:0;" onerror="this.style.display='none'" alt="">`;
+    }
+
     function formatIngredientsHtml(str) {
       return String(str || '').split(' + ').map(part => {
         const m = part.trim().match(/^(.*?)\s+([×x]?\d[\d\s]*)$/i);
-        if (!m) return `<span class="ing-chip">${esc(part)}</span>`;
-        return `<span class="ing-chip"><span>${esc(m[1])}</span><span class="ing-qty">${esc(m[2])}</span></span>`;
+        if (!m) {
+          const tg = findTagByName(part);
+          return `<span class="ing-chip">${miniIconHtml(tg)}<span>${esc(part)}</span></span>`;
+        }
+        const tg = findTagByName(m[1]);
+        return `<span class="ing-chip">${miniIconHtml(tg)}<span>${esc(m[1])}</span><span class="ing-qty">${esc(m[2])}</span></span>`;
       }).join('<span class="ing-plus">+</span>');
     }
 
@@ -657,7 +709,8 @@
         const am = s.match(/^(.*?)\s+([×x]?\d[\d\s]*)$/);
         const name = am ? am[1] : s;
         const amt = am ? am[2] : '';
-        return `<div class="rew-line">${pct ? `<span class="rew-pct">${esc(pct)}</span>` : ''}<span class="rew-name">${esc(name)}</span>${amt ? `<span class="rew-amt">${esc(amt)}</span>` : ''}${cnt ? `<span class="rew-cnt">(${esc(cnt)})</span>` : ''}</div>`;
+        const tg = findTagByName(name);
+        return `<div class="rew-line">${pct ? `<span class="rew-pct">${esc(pct)}</span>` : ''}${miniIconHtml(tg)}<span class="rew-name">${esc(name)}</span>${amt ? `<span class="rew-amt">${esc(amt)}</span>` : ''}${cnt ? `<span class="rew-cnt">(${esc(cnt)})</span>` : ''}</div>`;
       }).join('');
     }
 
