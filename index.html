@@ -1343,7 +1343,7 @@
 
     async function fetchLiveWotStatIntoState() {
       if (!state.raw || !state.raw.recipes) return false;
-      const sql = `SELECT arrayMap(x -> map('kind', x.kind, 'tag', x.tag, 'amount', x.amount), ingredients) AS ingredients, arrayMap(x -> map('kind', x.kind, 'tag', x.tag, 'amount', x.amount), rewards) AS rewards, outcomeRaids, totalRaids, toUInt8(isMastered) AS isServerRecipe, toString(recipeId) AS wsRecipeId, baseDuration FROM WOT.RaccoonRecipeOutcomesCombined WHERE region = 'RU' AND season = 'ny27' AND length(ingredients) = 3 AND (isMastered OR (totalRaids >= 3 AND outcomeRaids * 100 >= totalRaids * 45))`;
+      const sql = `SELECT arrayMap(x -> map('kind', x.kind, 'tag', x.tag, 'amount', x.amount), ingredients) AS ingredients, arrayMap(x -> map('kind', x.kind, 'tag', x.tag, 'amount', x.amount), rewards) AS rewards, outcomeRaids, totalRaids, toUInt8(isMastered) AS isServerRecipe, toString(recipeId) AS wsRecipeId, baseDuration FROM WOT.RaccoonRecipeOutcomesCombined WHERE region = 'RU' AND season = 'ny27' AND length(ingredients) = 3`;
       try {
         const res = await fetch(`https://ru.wotstat.info/api/db?user=public&database=WOT&default_format=JSON&query=${encodeURIComponent(sql)}`);
         if (!res.ok) return false;
@@ -1390,6 +1390,7 @@
             if (rw.kind === 'currency' && ['gold', 'crystal', 'freeXP', 'credits', 'equipCoin'].includes(rw.tag)) { gkey = rw.tag; break; }
             if (rw.kind === 'resource' && ['premium', 'premiumPlus'].includes(rw.tag)) { gkey = 'premium'; break; }
           }
+          if (!gkey) gkey = rews.length ? 'other' : null;
           if (!gkey) continue;
           const mkey = `${gkey}|${ingKey}`;
           const ch = Math.round((oRaids / tRaids) * 1000) / 10;
@@ -1410,7 +1411,7 @@
             const lbT = lbTotalByIng.get(ingKey) || 0;
             const combT = lbT + tRaids;
             const combCh = Math.round((oRaids / Math.max(1, combT)) * 1000) / 10;
-            if (isSrv || (combCh >= 45 && combT >= 3)) {
+            if (true) {
               const ingStr = ings.map(i => {
                 const amt = Math.round(Number(i.amount || 0));
                 const lbl = labelTag(i.tag);
@@ -1502,6 +1503,7 @@
             if (rw.kind === 'currency' && ['gold', 'crystal', 'freeXP', 'credits', 'equipCoin'].includes(rw.tag)) { gkey = rw.tag; break; }
             if (rw.kind === 'resource' && ['premium', 'premiumPlus'].includes(rw.tag)) { gkey = 'premium'; break; }
           }
+          if (!gkey) gkey = rews.length ? 'other' : null;
           if (!gkey) continue;
           const mkey = `${gkey}|${ingKey}`;
           if (existing.has(mkey)) continue;

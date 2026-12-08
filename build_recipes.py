@@ -29,6 +29,7 @@ GOAL_META = [
     {"key": "credits", "name": "Кредиты", "icon": "🪙"},
     {"key": "premium", "name": "Премиум", "icon": "⏳"},
     {"key": "equipCoin", "name": "Компоненты", "icon": "⚙️"},
+    {"key": "other", "name": "Прочее", "icon": "🧰"},
 ]
 GOAL_MAP = {g["key"]: g for g in GOAL_META}
 
@@ -133,7 +134,7 @@ def _ws_goal(rews: list) -> str | None:
             return rtg
         if rk == "resource" and rtg in ("premium", "premiumPlus"):
             return "premium"
-    return None
+    return "other" if rews else None
 
 
 def _add_lebwa_item(
@@ -234,9 +235,8 @@ def build() -> dict:
         baseDuration
     FROM WOT.RaccoonRecipeOutcomesCombined
     WHERE region = 'RU' AND season = 'ny27' AND length(ingredients) = 3
-      AND (isMastered OR (totalRaids >= 3 AND outcomeRaids * 100 >= totalRaids * 45))
     """
-    ws_rows = _wotstat_query(ws_sql, timeout=20)
+    ws_rows = _wotstat_query(ws_sql, timeout=45)
     if ws_rows:
         wotstat_meta = {"total_rows": len(ws_rows), "ok": True}
 
@@ -334,10 +334,7 @@ def build() -> dict:
                     for lbl, cnt in sorted_drops[:3]
                 )
 
-    all_list = [
-        r for r in merged.values()
-        if r["is_server"] or (r["chance"] >= 45.0 and r["total_raids"] >= 3)
-    ]
+    all_list = list(merged.values())
     for rec in all_list:
         rec["source_label"] = " + ".join(rec["sources"])
 
