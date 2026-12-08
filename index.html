@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Рецепты Енота Матраса — LeBwa + WotStat</title>
+  <title>Рецепты Енота Матраса — WotStat</title>
   <style>
     :root {
       --bg: #0b1120;
@@ -395,7 +395,7 @@
     <div class="card" id="raccoonCard">
       <div class="head">
         <div>
-          <div class="title">🦝 Объединённая база рецептов Енота Матраса (LeBwa + WotStat)</div>
+          <div class="title">🦝 База рецептов Енота Матраса (WotStat)</div>
           <div class="sub" id="statsSub">Загрузка базы...</div>
         </div>
         <div class="player-search-box">
@@ -1059,13 +1059,12 @@
     function render() {
       if (!state.raw) return;
       const data = state.raw;
-      const lb = data.lebwa || {};
       const ws = data.wotstat || {};
       const upd = data.updated_ts
         ? new Date(data.updated_ts * 1000).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
         : '—';
       document.getElementById('statsSub').textContent =
-        `Уникальных: ${fmtInt(data.total_unique)} • LeBwa: ${fmtInt(lb.total_raids)} походов (своих: ${fmtInt(lb.own_raids)}) • WotStat: ${fmtInt(ws.total_rows)} групп • Обновлено: ${upd}`;
+        `Уникальных: ${fmtInt(data.total_unique)} • WotStat: ${fmtInt(ws.total_rows)} групп • Обновлено: ${upd}`;
 
       document.querySelectorAll('#riskTabs [data-risk]').forEach(b => {
         b.classList.toggle('active-cyan', Number(b.dataset.risk) === state.risk);
@@ -1240,26 +1239,13 @@
         return;
       }
       function sourceLinksHtml(r) {
-        const srcs = (r.sources && r.sources.length) ? r.sources : String(r.source_label || '').split(/\s*\+\s*/).filter(Boolean);
-        const links = srcs.map(s => {
-          if (s === 'WotStat') {
-            const url = r.ws_recipe_id
-              ? `https://ru.wotstat.info/services/raccoon-recipes?recipe=${encodeURIComponent(r.ws_recipe_id)}&recipe-mode=all`
-              : 'https://ru.wotstat.info/services/raccoon-recipes';
-            return `<a href="${url}" target="_blank" rel="noopener" class="pill" style="border-color:#a855f755;color:#c084fc;background:#a855f718;text-decoration:none;" title="Открыть этот рецепт на WotStat">WotStat ↗</a>`;
-          }
-          const lUrl = `https://lebwa.tv/hub/raccoon-recipes#${encodeURIComponent(r.goal || 'lootbox')}`;
-          return `<a href="${lUrl}" target="_blank" rel="noopener" class="pill" style="border-color:#fb923c55;color:#fb923c;background:#fb923c18;text-decoration:none;" title="Открыть раздел цели на LeBwa">LeBwa ↗</a>`;
-        });
-        return `<div style="display:flex;gap:4px;flex-wrap:wrap;">${links.join('')}</div>`;
+        const url = r.ws_recipe_id
+          ? `https://ru.wotstat.info/services/raccoon-recipes?recipe=${encodeURIComponent(r.ws_recipe_id)}&recipe-mode=all`
+          : 'https://ru.wotstat.info/services/raccoon-recipes';
+        return `<a href="${url}" target="_blank" rel="noopener" class="pill" style="border-color:#a855f755;color:#c084fc;background:#a855f718;text-decoration:none;" title="Открыть этот рецепт на WotStat">WotStat ↗</a>`;
       }
 
       function raidsCellHtml(r, fav) {
-        const lbT = Number(r.lb_total || 0);
-        const wsT = Number(r.ws_total || 0);
-        const breakdown = (lbT > 0 && wsT > 0)
-          ? `<div style="font-size:11px;margin-top:2px;white-space:nowrap;" title="LeBwa: ${lbT} + WotStat: ${wsT} = ${r.total_raids}"><span style="color:#fb923c;">${lbT}</span>+<span style="color:#c084fc;">${wsT}</span>=<strong style="color:#e2e8f0;">${r.total_raids}</strong></div>`
-          : '';
         let favDelta = '';
         if (fav) {
           const dT = Number(r.total_raids || 0) - Number(fav.data.total || 0);
@@ -1268,7 +1254,7 @@
             favDelta = `<div style="font-size:10.5px;color:#38bdf8;white-space:nowrap;" title="Было ${fav.data.total} попыток (${dt})">+${dT} новых</div>`;
           }
         }
-        return `<td class="num" style="color:var(--muted);"><div>${r.raids}/${r.total_raids}</div>${breakdown}${favDelta}</td>`;
+        return `<td class="num" style="color:var(--muted);"><div>${r.raids}/${r.total_raids}</div>${favDelta}</td>`;
       }
 
       function profitCellHtml(r, ec) {
