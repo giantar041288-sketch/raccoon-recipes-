@@ -414,6 +414,7 @@
         <button class="tab active-cyan" id="btnHideServer">🚫 Без серверных</button>
         <button class="tab active-gold" id="btnGroup">🧩 Группировать рецепты</button>
         <button class="tab" id="btnOnlyProfit" title="Показать только рецепты, где награда дороже вложений">💎 Только выгодные</button>
+        <button class="tab" id="btnOnlyFav" title="Показать только избранные рецепты и отслеживать изменение их шанса">⭐ Избранное (0)</button>
         <button class="tab" id="btnSort" title="Сортировать по награде (от большего к меньшему) или по шансу">⇅ Сортировка: по шансу</button>
         <button class="btn" id="btnRefresh">↻ Обновить</button>
       </div>
@@ -588,6 +589,8 @@
       hideServer: localStorage.getItem('rw_hide_server') !== '0',
       groupSimilar: localStorage.getItem('rw_group') !== '0',
       onlyProfit: localStorage.getItem('rw_only_profit') === '1',
+      onlyFav: localStorage.getItem('rw_only_fav') === '1',
+      favorites: (() => { try { return JSON.parse(localStorage.getItem('rw_favorites') || '{}') || {}; } catch (e) { return {}; } })(),
       sortBy: localStorage.getItem('rw_sort') || 'chance',
       query: '',
       slots: [null, null, null], // { tag, label, qty: number|null, exclude?: boolean }
@@ -597,6 +600,23 @@
 
     const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
     const fmtInt = (n) => Number(n || 0).toLocaleString('ru-RU');
+    function getFavKey(r) {
+      return `${r.goal || 'all'}|${r.ing_key || r.ingredients || ''}`;
+    }
+    function findFav(r) {
+      const k = getFavKey(r);
+      if (state.favorites[k]) return { key: k, data: state.favorites[k] };
+      if (r.ing_key) {
+        const suffix = `|${r.ing_key}`;
+        for (const [fk, fv] of Object.entries(state.favorites)) {
+          if (fk.endsWith(suffix)) return { key: fk, data: fv };
+        }
+      }
+      return null;
+    }
+    function saveFavorites() {
+      try { localStorage.setItem('rw_favorites', JSON.stringify(state.favorites)); } catch (e) {}
+    }
 
     function formatIngredientsHtml(str) {
       return String(str || '').split(' + ').map(part => {
@@ -1046,6 +1066,10 @@
       document.getElementById('btnHideServer').classList.toggle('active-cyan', state.hideServer);
       document.getElementById('btnGroup').classList.toggle('active-gold', state.groupSimilar);
       document.getElementById('btnOnlyProfit').classList.toggle('active-cyan', state.onlyProfit);
+      const favBtn = document.getElementById('btnOnlyFav');
+      const favCount = Object.keys(state.favorites || {}).length;
+      favBtn.textContent = `⭐ Избранное (${favCount})`;
+      favBtn.classList.toggle('active-gold', state.onlyFav);
       const sortBtn = document.getElementById('btnSort');
       const thRew = document.getElementById('thReward');
       const thProf = document.getElementById('thProfit');
@@ -1108,6 +1132,11 @@
       renderSlots();
 
       let pool = (data.recipes || []).filter(r => {
+        if (state.onlyFav) {
+          if (!findFav(r)) return false;
+          if (!matchesSlots(r)) return false;
+          return true;
+        }
         if (state.hideServer && r.is_server) return false;
         if (r.total_raids < 3 && (state.hideServer || !r.is_server)) return false;
         if (!matchesSlots(r)) return false;
@@ -1217,13 +1246,21 @@
         return `<div style="display:flex;gap:4px;flex-wrap:wrap;">${links.join('')}</div>`;
       }
 
-      function raidsCellHtml(r) {
+      function raidsCellHtml(r, fav) {
         const lbT = Number(r.lb_total || 0);
         const wsT = Number(r.ws_total || 0);
         const breakdown = (lbT > 0 && wsT > 0)
           ? `<div style="font-size:11px;margin-top:2px;white-space:nowrap;" title="LeBwa: ${lbT} + WotStat: ${wsT} = ${r.total_raids}"><span style="color:#fb923c;">${lbT}</span>+<span style="color:#c084fc;">${wsT}</span>=<strong style="color:#e2e8f0;">${r.total_raids}</strong></div>`
           : '';
-        return `<td class="num" style="color:var(--muted);"><div>${r.raids}/${r.total_raids}</div>${breakdown}</td>`;
+        let favDelta = '';
+        if (fav) {
+          const dT = Number(r.total_raids || 0) - Number(fav.data.total || 0);
+          if (dT > 0) {
+            const dt = fav.data.ts ? new Date(fav.data.ts).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '';
+            favDelta = `<div style="font-size:10.5px;color:#38bdf8;white-space:nowrap;" title="Было ${fav.data.total} попыток (${dt})">+${dT} новых</div>`;
+          }
+        }
+        return `<td class="num" style="color:var(--muted);"><div>${r.raids}/${r.total_raids}</div>${breakdown}${favDelta}</td>`;
       }
 
       function profitCellHtml(r, ec) {
@@ -1255,24 +1292,59 @@
         return `<td class="num" style="white-space:nowrap;" title="Чистая прибыль в час"><div class="${cls}" style="font-weight:700;">${fmtShortSil(pph)}/ч</div></td>`;
       }
 
-      tbody.innerHTML = filtered.map(r => {
+      const rowByKey = new Map();
+      tbody.innerHTML = filtered.map((r, idx) => {
         const g = goalMap[r.goal] || { icon: '📦', name: r.goal };
         const chCls = r.chance >= 99.9 ? 'pos' : (r.chance >= 70 ? 'gold' : 'sky');
         const ec = calcRecipeEconomics(r);
+        const fav = findFav(r);
+        const fk = getFavKey(r);
+        rowByKey.set(String(idx), r);
+        let chDeltaHtml = '';
+        if (fav) {
+          const dC = Number(r.chance || 0) - Number(fav.data.chance || 0);
+          if (Math.abs(dC) >= 0.1) {
+            const sign = dC > 0 ? '+' : '';
+            const col = dC > 0 ? '#4ade80' : '#f87171';
+            const dt = fav.data.ts ? new Date(fav.data.ts).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '';
+            chDeltaHtml = `<div style="font-size:10.5px;color:${col};white-space:nowrap;" title="Было ${Number(fav.data.chance).toFixed(1)}% (${dt})">${sign}${dC.toFixed(1)}%</div>`;
+          }
+        }
+        const starColor = fav ? '#fbbf24' : '#475569';
+        const starChar = fav ? '★' : '☆';
+        const starTitle = fav ? 'Убрать из избранного' : 'Добавить в избранное';
         return `
           <tr>
-            <td style="white-space:nowrap;">${esc(g.icon)} <span style="color:#cbd5e1;">${esc(g.name)}</span></td>
+            <td style="white-space:nowrap;"><button type="button" data-fav-idx="${idx}" title="${starTitle}" style="background:none;border:none;color:${starColor};font-size:15px;cursor:pointer;padding:0 5px 0 0;vertical-align:middle;line-height:1;">${starChar}</button>${esc(g.icon)} <span style="color:#cbd5e1;">${esc(g.name)}</span></td>
             <td>${formatIngredientsHtml(r.ingredients)}</td>
             <td>${formatRewardsHtml(r.rewards)}</td>
             ${profitCellHtml(r, ec)}
             ${durCellHtml(ec)}
             ${perHourCellHtml(ec)}
-            <td class="num ${chCls}" style="font-weight:700;">${Number(r.chance).toFixed(1)}%</td>
-            ${raidsCellHtml(r)}
+            <td class="num ${chCls}" style="font-weight:700;"><div>${Number(r.chance).toFixed(1)}%</div>${chDeltaHtml}</td>
+            ${raidsCellHtml(r, fav)}
             <td>${sourceLinksHtml(r)}</td>
           </tr>
         `;
       }).join('');
+      tbody.querySelectorAll('[data-fav-idx]').forEach(btn => {
+        btn.onclick = () => {
+          const r = rowByKey.get(btn.dataset.favIdx);
+          if (!r) return;
+          const existing = findFav(r);
+          if (existing) {
+            delete state.favorites[existing.key];
+          } else {
+            state.favorites[getFavKey(r)] = {
+              chance: Number(r.chance || 0),
+              total: Number(r.total_raids || 0),
+              ts: Date.now(),
+            };
+          }
+          saveFavorites();
+          render();
+        };
+      });
     }
 
     async function fetchLiveWotStatIntoState() {
@@ -1439,6 +1511,11 @@
     document.getElementById('btnOnlyProfit').onclick = () => {
       state.onlyProfit = !state.onlyProfit;
       localStorage.setItem('rw_only_profit', state.onlyProfit ? '1' : '0');
+      render();
+    };
+    document.getElementById('btnOnlyFav').onclick = () => {
+      state.onlyFav = !state.onlyFav;
+      localStorage.setItem('rw_only_fav', state.onlyFav ? '1' : '0');
       render();
     };
     document.getElementById('btnSort').onclick = () => {
