@@ -1485,21 +1485,29 @@
       if (!tags.length) return;
       const qKey = tags.join('|');
       if (_fetchedSlotQueries.has(qKey)) return;
-      _fetchedSlotQueries.add(qKey);
-      const conds = tags.map(t => `has(arrayMap(x -> replaceRegexpOne(x.tag, '_common$', ''), ingredients), '${t.replace(/'/g, "\\'")}')`).join(' AND ');
-      const sql = `SELECT arrayMap(x -> map('kind', x.kind, 'tag', x.tag, 'amount', x.amount), ingredients) AS ingredients, arrayMap(x -> map('kind', x.kind, 'tag', x.tag, 'amount', x.amount), rewards) AS rewards, outcomeRaids, totalRaids, toUInt8(isMastered) AS isServerRecipe, toString(recipeId) AS wsRecipeId, baseDuration FROM WOT.RaccoonRecipeOutcomesCombined WHERE region = 'RU' AND season = 'ny27' AND length(ingredients) = 3 AND ${conds} LIMIT 500`;
+      const conds = tags.map(t => {
+        const st = t.replace(/'/g, "\\'");
+        return `(has(ingredients.tag, '${st}') OR has(ingredients.tag, '${st}_common'))`;
+      }).join(' AND ');
+      const sql = `SELECT ingredients.tag AS i_tag, ingredients.amount AS i_amt, rewards.kind AS r_kind, rewards.tag AS r_tag, rewards.amount AS r_amt, outcomeRaids, totalRaids, toUInt8(isMastered) AS isServerRecipe, toString(recipeId) AS wsRecipeId, baseDuration FROM WOT.RaccoonRecipeOutcomesCombined WHERE region = 'RU' AND season = 'ny27' AND length(ingredients) = 3 AND ${conds} LIMIT 500`;
       try {
         const res = await fetch(`https://ru.wotstat.info/api/db?user=public&database=WOT&default_format=JSON&query=${encodeURIComponent(sql)}`);
         if (!res.ok) return;
         const json = await res.json();
         const wsRows = json.data || [];
+        _fetchedSlotQueries.add(qKey);
         if (!wsRows.length) return;
-        const existing = new Set(state.raw.recipes.map(r => `${r.goal}|${r.ing_key}`));
-        let added = 0;
+        const existing = new Map(state.raw.recipes.map(r => [`${r.goal}|${r.ing_key}`, r]));
+        const newItems = new Map();
         for (const r of wsRows) {
-          const ings = r.ingredients || [];
-          const rews = r.rewards || [];
-          const pairs = ings.map(i => [String(i.tag || '').replace(/_common$/, ''), Math.round(Number(i.amount || 0))]).sort((a, b) => a[0].localeCompare(b[0]) || (a[1] - b[1]));
+          const iTags = r.i_tag || [];
+          const iAmts = r.i_amt || [];
+          const rKinds = r.r_kind || [];
+          const rTags = r.r_tag || [];
+          const rAmts = r.r_amt || [];
+          const ings = iTags.map((t, idx) => ({ tag: String(t || ''), amount: Number(iAmts[idx] || 0) }));
+          const rews = rTags.map((t, idx) => ({ kind: String(rKinds[idx] || ''), tag: String(t || ''), amount: Number(rAmts[idx] || 0) }));
+          const pairs = ings.map(i => [i.tag.replace(/_common$/, ''), Math.round(i.amount)]).sort((a, b) => a[0].localeCompare(b[0]) || (a[1] - b[1]));
           const ingKey = pairs.map(([t, q]) => `${t}:${q}`).join('|');
           let gkey = null;
           for (const rw of rews) {
@@ -1511,24 +1519,44 @@
           if (!gkey) continue;
           const mkey = `${gkey}|${ingKey}`;
           if (existing.has(mkey)) continue;
-          existing.add(mkey);
           const oRaids = Number(r.outcomeRaids || 0);
           const tRaids = Math.max(1, Number(r.totalRaids || 1));
-          const ch = Math.round((oRaids / tRaids) * 1000) / 10;
-          const ingStr = ings.map(i => {
-            const amt = Math.round(Number(i.amount || 0));
-            const lbl = labelTag(i.tag);
-            return amt < 1000 ? `${lbl} ×${fmtInt(amt)}` : `${lbl} ${fmtInt(amt)}`;
-          }).join(' + ');
-          const rewStr = rews.slice(0, 3).map(rw => `${labelTag(rw.tag)} ${fmtInt(Math.round(Number(rw.amount || 0)))}`).join(', ');
-          state.raw.recipes.push({
-            goal: gkey, ing_key: ingKey, ws_recipe_id: String(r.wsRecipeId || '').trim(),
-            ingredients: ingStr, rewards: rewStr,
-            chance: ch, raids: oRaids, total_raids: tRaids,
-            lb_raids: 0, lb_total: 0, ws_raids: oRaids, ws_total: tRaids,
-            duration: Math.round(Number(r.baseDuration || 0)),
-            is_server: Boolean(r.isServerRecipe), sources: ['WotStat'], source_label: 'WotStat'
-          });
+          const rewStr = rews.slice(0, 3).map(rw => `${labelTag(rw.tag)} ${fmtInt(Math.round(rw.amount))}`).join(', ');
+          if (!newItems.has(mkey)) {
+            const ingStr = ings.map(i => {
+              const amt = Math.round(i.amount);
+              const lbl = labelTag(i.tag);
+              return amt < 1000 ? `${lbl} ×${fmtInt(amt)}` : `${lbl} ${fmtInt(amt)}`;
+            }).join(' + ');
+            newItems.set(mkey, {
+              goal: gkey, ing_key: ingKey, ws_recipe_id: String(r.wsRecipeId || '').trim(),
+              ingredients: ingStr, rewards: rewStr,
+              chance: 0, raids: 0, total_raids: tRaids,
+              lb_raids: 0, lb_total: 0, ws_raids: 0, ws_total: tRaids,
+              _drops: new Map(),
+              duration: Math.round(Number(r.baseDuration || 0)),
+              is_server: Boolean(r.isServerRecipe), sources: ['WotStat'], source_label: 'WotStat'
+            });
+          }
+          const item = newItems.get(mkey);
+          item.raids += oRaids;
+          item.ws_raids += oRaids;
+          item.total_raids = Math.max(item.total_raids, tRaids);
+          item.ws_total = item.total_raids;
+          if (rewStr) item._drops.set(rewStr, (item._drops.get(rewStr) || 0) + oRaids);
+        }
+        let added = 0;
+        for (const item of newItems.values()) {
+          item.chance = Math.round((item.raids / Math.max(1, item.total_raids)) * 1000) / 10;
+          const drops = [...item._drops.entries()].sort((a, b) => b[1] - a[1]);
+          if (drops.length === 1) {
+            item.rewards = drops[0][0];
+          } else if (drops.length > 1) {
+            const denom = Math.max(1, item.total_raids);
+            item.rewards = drops.slice(0, 3).map(([lbl, cnt]) => `${Math.round(cnt / denom * 100)}% ${lbl} (${cnt}×)`).join(', ');
+          }
+          delete item._drops;
+          state.raw.recipes.push(item);
           added++;
         }
         if (added > 0) render();
