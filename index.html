@@ -663,8 +663,20 @@
       if (s.includes('универсальное пособие')) return 'universalBook';
       if (s.includes('универсальное руководство')) return 'universalGuide';
       if (s.includes('универсальная брошюра')) return 'universalBrochure';
+      if (s.includes('руководство по тактике')) return 'xpDirectivesBattleBooster1';
+      if (s.includes('доплата за выслугу')) return 'creditsDirectivesBattleBooster1';
+      if (s.includes('данные аэрофотосъ')) return 'comboXpDirectivesBattleBooster1';
       if (s.includes('ссср')) return 'brochure:ussr';
       return '';
+    }
+
+    function splitItemNameQty(str) {
+      const s = String(str || '').trim();
+      const tm = s.match(/^(.*?(?:\bтип\s*\d+|Т\d+))\s+([×x]?\d[\d\s]*)$/i);
+      if (tm) return [tm[1].trim(), tm[2].trim()];
+      const am = s.match(/^(.*?)\s+([×x]?\d[\d\s]*)$/i);
+      if (am) return [am[1].trim(), am[2].trim()];
+      return [s, ''];
     }
 
     function miniIconHtml(tag) {
@@ -674,13 +686,10 @@
 
     function formatIngredientsHtml(str) {
       return String(str || '').split(' + ').map(part => {
-        const m = part.trim().match(/^(.*?)\s+([×x]?\d[\d\s]*)$/i);
-        if (!m) {
-          const tg = findTagByName(part);
-          return `<span class="ing-chip">${miniIconHtml(tg)}<span>${esc(part)}</span></span>`;
-        }
-        const tg = findTagByName(m[1]);
-        return `<span class="ing-chip">${miniIconHtml(tg)}<span>${esc(m[1])}</span><span class="ing-qty">${esc(m[2])}</span></span>`;
+        const [name, qty] = splitItemNameQty(part);
+        const tg = findTagByName(name);
+        if (!qty) return `<span class="ing-chip">${miniIconHtml(tg)}<span>${esc(name)}</span></span>`;
+        return `<span class="ing-chip">${miniIconHtml(tg)}<span>${esc(name)}</span><span class="ing-qty">${esc(qty)}</span></span>`;
       }).join('<span class="ing-plus">+</span>');
     }
 
@@ -688,9 +697,9 @@
       let best = 0;
       for (const part of String(str || '').split(/\s*[|,]\s*/)) {
         let s = part.trim().replace(/^\d+(?:\.\d+)?%\s+/, '').replace(/\s*\(\d+[×x]\)$/, '');
-        const m = s.match(/([×x]?\d[\d\s]*)$/);
-        if (m) {
-          const n = Number(m[1].replace(/\D/g, ''));
+        const [, qty] = splitItemNameQty(s);
+        if (qty) {
+          const n = Number(qty.replace(/\D/g, ''));
           if (n > best) best = n;
         }
       }
@@ -706,9 +715,7 @@
         if (pm) { pct = pm[1]; s = pm[2]; }
         const cm = s.match(/^(.*?)\s*\((\d+[×x])\)$/);
         if (cm) { s = cm[1]; cnt = cm[2]; }
-        const am = s.match(/^(.*?)\s+([×x]?\d[\d\s]*)$/);
-        const name = am ? am[1] : s;
-        const amt = am ? am[2] : '';
+        const [name, amt] = splitItemNameQty(s);
         const tg = findTagByName(name);
         return `<div class="rew-line">${pct ? `<span class="rew-pct">${esc(pct)}</span>` : ''}${miniIconHtml(tg)}<span class="rew-name">${esc(name)}</span>${amt ? `<span class="rew-amt">${esc(amt)}</span>` : ''}${cnt ? `<span class="rew-cnt">(${esc(cnt)})</span>` : ''}</div>`;
       }).join('');
@@ -1070,8 +1077,10 @@
       if (s.includes('арсенал')) return c * 150000;
       if (s.includes('контейнер')) return c * 100000;
       if (s.includes('пособ') || s.includes('учебник')) return c * 200000;
+      if (s.includes('руководство по тактике') || s.includes('доплата за выслугу') || s.includes('данные аэрофотосъ')) return c * 10000;
       if (s.includes('руководств')) return c * 100000;
       if (s.includes('брошюр')) return c * 50000;
+      if (s.includes('демонтаж') || s.includes('переаттестац') || s.includes('переподготов')) return c * 10000;
       return 0;
     }
 
@@ -1095,10 +1104,10 @@
           s = pm[2].trim();
         }
         s = s.replace(/\s*\(\d+\s*[×x]\)\s*$/i, '').trim();
-        const am = s.match(/^(.*?)\s+([×x]?\d[\d\s]*)$/i);
-        if (am) {
-          const amt = Number(am[2].replace(/\D/g, '') || 0);
-          reward += w * estimateRewardLabelSilver(am[1], amt);
+        const [rName, rAmtStr] = splitItemNameQty(s);
+        if (rAmtStr) {
+          const amt = Number(rAmtStr.replace(/\D/g, '') || 0);
+          reward += w * estimateRewardLabelSilver(rName, amt);
         }
       }
       const profit = reward - cost;
