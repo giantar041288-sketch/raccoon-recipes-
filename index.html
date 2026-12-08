@@ -446,6 +446,7 @@
           <button class="tab" data-clan-m="globalmap">ГК (0)</button>
         </div>
         <div class="tab-row" id="clanPeriodTabs" style="align-items:center;">
+          <button class="tab" data-clan-p="1d">За 1 день</button>
           <button class="tab active-cyan" data-clan-p="7d">За 7 дней</button>
           <button class="tab" data-clan-p="30d">За 30 дней</button>
           <button class="tab" data-clan-p="all">Всё время</button>
@@ -1629,7 +1630,8 @@
         if (clanState.dateTo && dtStr > clanState.dateTo) return false;
         return true;
       }
-      const days = clanState.period === '30d' ? 30 : 7;
+      const daysMap = { '1d': 1, '7d': 7, '30d': 30 };
+      const days = daysMap[clanState.period] || 7;
       const cut = new Date();
       cut.setDate(cut.getDate() - (days - 1));
       return dtStr >= cut.toISOString().slice(0, 10);
