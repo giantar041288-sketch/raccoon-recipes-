@@ -317,6 +317,22 @@
     .kpi-sub { font-size: 11px; color: #94a3b8; }
     .kpi-sub .pos { color: #4ade80; }
     .kpi-sub .neg { color: #f87171; }
+    input[type="date"] { color-scheme: dark; cursor: pointer; }
+    input[type="date"]::-webkit-calendar-picker-indicator {
+      cursor: pointer;
+      opacity: 0.95;
+      padding: 2px;
+      border-radius: 4px;
+      background-color: rgba(56, 189, 248, 0.16);
+      border: 1px solid rgba(56, 189, 248, 0.4);
+      transition: background-color 0.15s, border-color 0.15s, transform 0.15s;
+    }
+    input[type="date"]::-webkit-calendar-picker-indicator:hover {
+      opacity: 1;
+      background-color: rgba(56, 189, 248, 0.3);
+      border-color: #38bdf8;
+      transform: scale(1.06);
+    }
   </style>
 <!-- Yandex.Metrika counter -->
 <script type="text/javascript">
