@@ -159,21 +159,24 @@
     .slots-label { font-size: 12px; color: var(--muted); font-weight: 600; margin-right: 4px; }
     .slot-box {
       position: relative;
-      min-width: 155px;
-      height: 54px;
-      padding: 6px 26px 6px 10px;
+      width: 82px;
+      min-width: 82px;
+      height: 76px;
+      padding: 6px 4px;
       border-radius: 10px;
       border: 1.5px dashed #475569;
       background: #111827;
       color: var(--muted);
       display: flex;
       flex-direction: column;
+      align-items: center;
       justify-content: center;
+      gap: 3px;
       cursor: pointer;
       transition: .15s;
       user-select: none;
     }
-    .slot-box:hover { border-color: var(--gold); color: var(--text); }
+    .slot-box:hover, .slot-box.active-slot { border-color: var(--gold); color: var(--text); box-shadow: 0 0 0 1px rgba(251,191,36,.35); }
     .slot-box.filled {
       border-style: solid;
       border-color: var(--gold);
@@ -186,71 +189,106 @@
       background: rgba(34,211,238,.08);
       color: var(--text);
     }
-    .slot-plus { font-size: 20px; font-weight: 700; text-align: center; width: 100%; padding-left: 16px; }
-    .slot-name { font-size: 12px; font-weight: 600; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 170px; }
-    .slot-qty { font-size: 11px; color: var(--gold); margin-top: 2px; }
+    .slot-box.excluded {
+      border-style: solid;
+      border-color: #ef4444;
+      background: rgba(239,68,68,.10);
+      color: #fca5a5;
+    }
+    .slot-plus { font-size: 26px; font-weight: 400; line-height: 1; color: #94a3b8; }
+    .slot-icon { width: 38px; height: 38px; object-fit: contain; pointer-events: none; }
+    .slot-name { font-size: 10px; font-weight: 600; line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 74px; text-align: center; }
+    .slot-qty { font-size: 11px; font-weight: 700; color: var(--gold); line-height: 1.1; }
+    .slot-excl-badge {
+      position: absolute;
+      left: 4px;
+      top: 4px;
+      background: #ef4444;
+      color: #fff;
+      font-size: 9px;
+      font-weight: 800;
+      padding: 1px 4px;
+      border-radius: 4px;
+      line-height: 1.1;
+    }
     .slot-clear {
       position: absolute;
-      right: 6px;
-      top: 50%;
-      transform: translateY(-50%);
-      width: 18px;
-      height: 18px;
+      right: 4px;
+      top: 4px;
+      width: 16px;
+      height: 16px;
       border-radius: 50%;
       border: none;
       background: #334155;
       color: #e2e8f0;
-      font-size: 11px;
-      line-height: 18px;
+      font-size: 10px;
+      line-height: 16px;
       text-align: center;
       cursor: pointer;
       padding: 0;
     }
     .slot-clear:hover { background: #ef4444; color: #fff; }
-    .slot-op { font-size: 18px; font-weight: 700; color: var(--muted); }
-    .modal-bg {
-      position: fixed;
-      inset: 0;
-      background: rgba(2,6,23,.75);
+    .slot-op { font-size: 20px; font-weight: 600; color: var(--muted); }
+    .ws-picker {
       display: none;
-      align-items: center;
-      justify-content: center;
-      z-index: 999;
-      padding: 16px;
-    }
-    .modal-bg.open { display: flex; }
-    .modal {
-      width: 100%;
-      max-width: 540px;
-      max-height: 82vh;
-      background: #111827;
-      border: 1px solid #334155;
-      border-radius: 14px;
-      padding: 14px;
-      display: flex;
       flex-direction: column;
       gap: 10px;
-    }
-    .modal-head { display: flex; justify-content: space-between; align-items: center; }
-    .modal-list { overflow-y: auto; display: flex; flex-direction: column; gap: 6px; max-height: 58vh; }
-    .pick-item {
+      margin: -4px 0 12px;
+      padding: 12px 14px;
       background: #0f172a;
-      border: 1px solid #1e293b;
-      border-radius: 8px;
-      padding: 8px 10px;
-    }
-    .pick-title { font-size: 13px; font-weight: 600; color: #e2e8f0; margin-bottom: 6px; }
-    .pick-qtys { display: flex; flex-wrap: wrap; gap: 5px; }
-    .qty-btn {
-      background: #1e293b;
-      color: #cbd5e1;
       border: 1px solid #334155;
-      border-radius: 6px;
-      padding: 3px 8px;
-      font-size: 11.5px;
-      cursor: pointer;
+      border-radius: 10px;
     }
-    .qty-btn:hover { border-color: var(--gold); color: var(--gold); }
+    .ws-picker.open { display: flex; }
+    .ws-picker-head {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .ws-picker-title { font-size: 14px; font-weight: 700; color: #f8fafc; }
+    .ws-picker-hint { font-size: 11.5px; color: #94a3b8; }
+    .ws-picker-body {
+      max-height: 410px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      padding-right: 4px;
+    }
+    .ws-cat-title {
+      font-size: 12px;
+      font-weight: 600;
+      color: #cbd5e1;
+      padding-bottom: 5px;
+      margin-bottom: 8px;
+      border-bottom: 1px solid #1e293b;
+    }
+    .ws-item-sub {
+      font-size: 11px;
+      color: #94a3b8;
+      margin: 6px 0 5px;
+    }
+    .ws-cards { display: flex; flex-wrap: wrap; gap: 6px; }
+    .ws-card {
+      width: 66px;
+      padding: 6px 4px;
+      border-radius: 8px;
+      border: 1px solid #293548;
+      background: #111827;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      cursor: pointer;
+      transition: .12s;
+      user-select: none;
+    }
+    .ws-card:hover { border-color: var(--gold); background: #172033; transform: translateY(-1px); }
+    .ws-card.selected { border-color: var(--gold); background: rgba(251,191,36,.14); }
+    .ws-card.selected-excl { border-color: #ef4444; background: rgba(239,68,68,.14); }
+    .ws-card img { width: 38px; height: 38px; object-fit: contain; pointer-events: none; }
+    .ws-card span { font-size: 10.5px; font-weight: 600; color: #e2e8f0; text-align: center; line-height: 1.15; word-break: break-word; }
     .player-search-box {
       display: flex;
       align-items: center;
@@ -392,6 +430,16 @@
         <button class="btn" id="btnClearSlots" style="margin-left:auto;display:none;">✕ Сбросить</button>
       </div>
 
+      <div class="ws-picker" id="inlinePicker">
+        <div class="ws-picker-head">
+          <span class="ws-picker-title" id="pickerTitle">Ингредиент 1</span>
+          <span class="ws-picker-hint">Alt + клик — исключить</span>
+          <input class="search" id="pickerSearch" type="text" placeholder="🔍 Поиск..." style="margin-left:auto;max-width:240px;padding:5px 10px;font-size:12px;" />
+          <button class="btn" id="btnClosePicker" style="padding:4px 9px;">✕</button>
+        </div>
+        <div class="ws-picker-body" id="pickerList"></div>
+      </div>
+
       <div class="tab-row" id="goalTabs"></div>
 
       <div class="search-row">
@@ -531,29 +579,19 @@
     </div>
   </div>
 
-  <div class="modal-bg" id="pickerModal">
-    <div class="modal">
-      <div class="modal-head">
-        <span id="pickerTitle" style="font-size:14px;font-weight:700;">Выберите ингредиент</span>
-        <button class="btn" id="btnClosePicker" style="padding:4px 9px;">✕</button>
-      </div>
-      <input class="search" id="pickerSearch" type="text" placeholder="Поиск ингредиента (например: опыт, брошюра, резерв, золото)..." />
-      <div class="modal-list" id="pickerList"></div>
-    </div>
-  </div>
-
   <script>
     const state = {
       raw: null,
       goal: localStorage.getItem('rw_goal') || 'all',
+      goalExclude: localStorage.getItem('rw_goal_excl') || '',
       risk: (() => { const v = Number(localStorage.getItem('rw_risk') || 75); return v === 70 ? 75 : (v || 75); })(),
       hideServer: localStorage.getItem('rw_hide_server') !== '0',
       groupSimilar: localStorage.getItem('rw_group') !== '0',
       onlyProfit: localStorage.getItem('rw_only_profit') === '1',
       sortBy: localStorage.getItem('rw_sort') || 'chance',
       query: '',
-      slots: [null, null, null], // { tag, label, qty: number|null }
-      activeSlotIdx: 0,
+      slots: [null, null, null], // { tag, label, qty: number|null, exclude?: boolean }
+      activeSlotIdx: null,
       catalog: [],
     };
 
@@ -612,13 +650,112 @@
       return pairs;
     }
 
+    const WOTSTAT_ICON_HOST = 'https://ru.wotstat.info';
+    const WOTSTAT_FALLBACK_ICON = `${WOTSTAT_ICON_HOST}/assets/no-image-BmiWGUdE.png`;
+    const WOTSTAT_ICONS = {
+      credits: '/assets/credits-BplKX9ws.png',
+      gold: '/assets/gold-BjTMUhYQ.png',
+      crystal: '/assets/crystal-CnznfiIl.png',
+      freeXP: '/assets/freeXP-B2xBad3C.png',
+      equipCoin: '/assets/equipCoin-XDphkcEb.png',
+      nyLootboxFragment: '/assets/nyLootboxFragment-D622eUQ2.png',
+      ny_2027_big: '/assets/ny_2027_big-t44j-cNs.png',
+      ny_2027_tanks: '/assets/ny_2027_tanks-BTfT9QCU.png',
+      lootbox: '/assets/ny_2027_big-t44j-cNs.png',
+      fragment: '/assets/nyLootboxFragment-D622eUQ2.png',
+      mtl_1_43: '/assets/mtl_1_43-StXOcg3_.png',
+      nyrfood: '/assets/nyrfood-Bhe_kMFb.png',
+      nyrfun: '/assets/nyrfun-B7wEAoWF.png',
+      nyractiv: '/assets/nyractiv-CxfT-Vnk.png',
+      demountKit: '/assets/demountKit_common-BkfexNRK.png',
+      recertificationForm: '/assets/recertificationForm-DWAXRoD-.png',
+      booster_credits: '/assets/booster_credits-B_5UIud6.png',
+      booster_xp: '/assets/booster_xp-BzIriCCO.png',
+      booster_free_xp_and_crew_xp: '/assets/booster_free_xp_and_crew_xp-zYO2bYKK.png',
+      personalBook: '/assets/personalBook-Br9jDQ9W.png',
+      universalBook: '/assets/universalBook-NaumRGOU.png',
+      universalBrochure: '/assets/universalBrochure-CFm04sq_.png',
+      universalGuide: '/assets/universalGuide-ZCylbEOQ.png',
+      'brochure:ussr': '/assets/brochure_ussr-BLUtGj37.png',
+      modernizedAimDrivesAimingStabilizer1: '/assets/modernizedAimDrivesAimingStabilizer1-C2NYlv-l.png',
+      modernizedAimDrivesAimingStabilizer2: '/assets/modernizedAimDrivesAimingStabilizer1-C2NYlv-l.png',
+      modernizedTurbochargerRotationMechanism1: '/assets/modernizedTurbochargerRotationMechanism1-C-Pv6YXO.png',
+      modernizedTurbochargerRotationMechanism2: '/assets/modernizedTurbochargerRotationMechanism1-C-Pv6YXO.png',
+      modernizedExtraHealthReserveAntifragmentationLining1: '/assets/modernizedExtraHealthReserveAntifragmentationLining1-BaZJshUi.png',
+      modernizedExtraHealthReserveAntifragmentationLining2: '/assets/modernizedExtraHealthReserveAntifragmentationLining1-BaZJshUi.png',
+      modernizedDamageVentilation1: '/assets/modernizedDamageVentilation1-CZ5i6dQn.png',
+      modernizedDamageVentilation2: '/assets/modernizedDamageVentilation1-CZ5i6dQn.png',
+      modernizedTankRammerSights1: '/assets/modernizedTankRammerSights1-CxKvmBth.png',
+      modernizedTankRammerSights2: '/assets/modernizedTankRammerSights1-CxKvmBth.png',
+      xpDirectivesBattleBooster1: '/assets/xpDirectivesBattleBooster1-C-i32s78.png',
+      xpDirectivesBattleBooster2: '/assets/xpDirectivesBattleBooster1-C-i32s78.png',
+      creditsDirectivesBattleBooster1: '/assets/creditsDirectivesBattleBooster1-DAiQO9sH.png',
+      creditsDirectivesBattleBooster2: '/assets/creditsDirectivesBattleBooster1-DAiQO9sH.png',
+      comboXpDirectivesBattleBooster1: '/assets/comboXpDirectivesBattleBooster1-BRMIBgyy.png',
+      comboXpDirectivesBattleBooster2: '/assets/comboXpDirectivesBattleBooster1-BRMIBgyy.png',
+      camouflageBattleBooster: '/assets/camouflageBattleBooster-bPZXv2qb.png',
+      smoothTurretBattleBooster: '/assets/smoothTurretBattleBooster-2H7_B_3m.png',
+      virtuosoBattleBooster: '/assets/virtuosoBattleBooster-DSnzIN-c.png',
+      smoothDrivingBattleBooster: '/assets/smoothDrivingBattleBooster-GtQP5bBi.png',
+      fireFightingBattleBooster: '/assets/fireFightingBattleBooster-Dd6t_ps8.png',
+      sixthSenseBattleBooster: '/assets/sixthSenseBattleBooster-DW399WoS.png',
+      rancorousBattleBooster: '/assets/rancorousBattleBooster-BqLqQa2g.png',
+      pedantBattleBooster: '/assets/pedantBattleBooster-BQGzKy3F.png',
+      lastEffortBattleBooster: '/assets/lastEffortBattleBooster-DcYoEz9Y.png',
+      turbochargerBattleBooster: '/assets/turbochargerBattleBooster-1jmW3KzT.png',
+      improvedSightsBattleBooster: '/assets/improvedSightsBattleBooster-x8uA9xe9.png',
+      additInvisibilityDeviceBattleBooster: '/assets/additInvisibilityDeviceBattleBooster-D0YNYK3f.png',
+      improvedConfigurationBattleBooster: '/assets/improvedConfigurationBattleBooster-BOOKOtrh.png',
+      improvedVentilationBattleBooster: '/assets/improvedVentilationBattleBooster-DbTe_vgO.png',
+      rammerBattleBooster: '/assets/rammerBattleBooster-CnZmuQRc.png',
+      coatedOpticsBattleBooster: '/assets/coatedOpticsBattleBooster-BiLPyYb1.png',
+      aimingStabilizerBattleBooster: '/assets/aimingStabilizerBattleBooster-BEyIbQJe.png',
+      enhancedAimDrivesBattleBooster: '/assets/enhancedAimDrivesBattleBooster-CqWM0PPW.png',
+      premium: 'https://ru.widgets.wotstat.info/assets/premium-mt-1nvihfHN.png',
+      premiumPlus: 'https://ru.widgets.wotstat.info/assets/premium-mt-1nvihfHN.png',
+    };
+    function getTagIconUrl(tag) {
+      const p = WOTSTAT_ICONS[tag] || WOTSTAT_ICONS[String(tag || '').replace(/_common$/, '')];
+      if (!p) return WOTSTAT_FALLBACK_ICON;
+      return p.startsWith('http') ? p : `${WOTSTAT_ICON_HOST}${p}`;
+    }
+
+    const WS_CATEGORIES = [
+      { id: 'resources', title: 'Ресурсы', single: false },
+      { id: 'gold', title: 'Золото', single: true },
+      { id: 'credits', title: 'Серебро', single: true },
+      { id: 'crystal', title: 'Боны', single: true },
+      { id: 'equipCoin', title: 'Компоненты', single: true },
+      { id: 'freeXP', title: 'Свободный опыт', single: true },
+      { id: 'boosters', title: 'Резервы', single: false },
+      { id: 'books', title: 'Учебные материалы', single: false },
+      { id: 'modernized', title: 'Оборудование', single: false },
+      { id: 'directives', title: 'Предбоевые инструкции', single: false },
+      { id: 'other', title: 'Прочее', single: false },
+    ];
+    function getTagCategory(tag) {
+      const t = String(tag || '');
+      if (t === 'gold') return 'gold';
+      if (t === 'credits') return 'credits';
+      if (t === 'crystal') return 'crystal';
+      if (t === 'equipCoin') return 'equipCoin';
+      if (t === 'freeXP') return 'freeXP';
+      if (['nyLootboxFragment', 'demountKit', 'recertificationForm'].includes(t)) return 'resources';
+      if (t.startsWith('booster_') || t.includes('DirectivesBattleBooster')) return 'boosters';
+      if (t.includes('Book') || t.includes('Brochure') || t.includes('Guide') || t.startsWith('brochure:')) return 'books';
+      if (t.startsWith('modernized')) return 'modernized';
+      if (t.endsWith('BattleBooster')) return 'directives';
+      return 'other';
+    }
+
     function buildIngredientCatalog(recipes) {
       const map = new Map();
       for (const r of recipes) {
         for (const p of parseIngPairs(r)) {
-          if (!map.has(p.tag)) map.set(p.tag, { tag: p.tag, label: p.label, qtys: new Set(), count: 0 });
+          const niceLabel = (typeof TAG_NAMES !== 'undefined' && TAG_NAMES[p.tag]) ? TAG_NAMES[p.tag] : p.label;
+          if (!map.has(p.tag)) map.set(p.tag, { tag: p.tag, label: niceLabel, qtys: new Set(), count: 0 });
           const entry = map.get(p.tag);
-          if (p.label && p.label.length > entry.label.length && !entry.label.includes(' ')) entry.label = p.label;
+          if (niceLabel && niceLabel.length > entry.label.length && entry.label === p.tag) entry.label = niceLabel;
           if (p.qty > 0) entry.qtys.add(p.qty);
           entry.count++;
         }
@@ -629,10 +766,14 @@
     }
 
     function matchesSlots(r) {
-      const active = state.slots.filter(Boolean);
+      const pairs = parseIngPairs(r);
+      const excluded = state.slots.filter(s => s && s.exclude);
+      for (const s of excluded) {
+        if (pairs.some(p => p.tag === s.tag && (s.qty === null || p.qty === s.qty))) return false;
+      }
+      const active = state.slots.filter(s => s && !s.exclude);
       if (!active.length) return true;
-      const avail = parseIngPairs(r).map(p => ({ ...p, used: false }));
-      // Match exact-qty slots first, then any-qty slots
+      const avail = pairs.map(p => ({ ...p, used: false }));
       const ordered = [...active].sort((a, b) => (b.qty ? 1 : 0) - (a.qty ? 1 : 0));
       for (const s of ordered) {
         const idx = avail.findIndex(p => !p.used && p.tag === s.tag && (s.qty === null || p.qty === s.qty));
@@ -643,66 +784,106 @@
     }
 
     function renderSlots() {
-      const hasAny = state.slots.some(Boolean) || state.goal !== 'all';
+      const hasAny = state.slots.some(Boolean) || state.goal !== 'all' || Boolean(state.goalExclude);
       document.getElementById('btnClearSlots').style.display = hasAny ? 'inline-block' : 'none';
       for (let i = 0; i < 3; i++) {
         const el = document.getElementById(`slot${i}`);
         const s = state.slots[i];
+        const isAct = state.activeSlotIdx === i ? ' active-slot' : '';
         if (!s) {
-          el.className = 'slot-box';
+          el.className = 'slot-box' + isAct;
           el.innerHTML = `<span class="slot-plus">+</span>`;
         } else {
-          el.className = 'slot-box filled';
-          const qtyTxt = s.qty === null ? 'Любое кол-во' : `×${fmtInt(s.qty)}`;
-          el.innerHTML = `<span class="slot-name" title="${esc(s.label)}">${esc(s.label)}</span><span class="slot-qty">${esc(qtyTxt)}</span><button class="slot-clear" data-clear="${i}" title="Убрать">✕</button>`;
+          el.className = 'slot-box ' + (s.exclude ? 'excluded' : 'filled') + isAct;
+          const qtyTxt = s.qty === null ? 'Любое' : fmtInt(s.qty);
+          const badge = s.exclude ? `<span class="slot-excl-badge">НЕ</span>` : '';
+          el.innerHTML = `${badge}<img class="slot-icon" src="${esc(getTagIconUrl(s.tag))}" onerror="this.src='${WOTSTAT_FALLBACK_ICON}'" alt=""><span class="slot-qty" style="${s.exclude ? 'color:#fca5a5;' : ''}">${esc(qtyTxt)}</span><button class="slot-clear" data-clear="${i}" title="Убрать">✕</button>`;
+          el.title = `${s.exclude ? 'Исключено: ' : ''}${s.label} (${qtyTxt})`;
         }
       }
       const rEl = document.getElementById('slotReward');
+      const isActR = state.activeSlotIdx === 'reward' ? ' active-slot' : '';
       const goals = (state.raw && state.raw.goals) || [];
       const g = goals.find(x => x.key === state.goal);
-      if (!g) {
-        rEl.className = 'slot-box';
+      const gx = state.goalExclude ? goals.find(x => x.key === state.goalExclude) : null;
+      if (!g && !gx) {
+        rEl.className = 'slot-box' + isActR;
         rEl.innerHTML = `<span class="slot-plus">+</span>`;
+        rEl.title = 'Выбрать награду';
+      } else if (gx) {
+        rEl.className = 'slot-box excluded' + isActR;
+        rEl.innerHTML = `<span class="slot-excl-badge">НЕ</span><img class="slot-icon" src="${esc(getTagIconUrl(gx.key))}" onerror="this.src='${WOTSTAT_FALLBACK_ICON}'" alt=""><span class="slot-name">${esc(gx.name)}</span><button class="slot-clear" data-clear="reward" title="Сбросить">✕</button>`;
+        rEl.title = `Исключена награда: ${gx.name}`;
       } else {
-        rEl.className = 'slot-box reward-filled';
-        rEl.innerHTML = `<span class="slot-name">${esc(g.icon)} ${esc(g.name)}</span><span class="slot-qty" style="color:var(--cyan);">Награда</span><button class="slot-clear" data-clear="reward" title="Сбросить">✕</button>`;
+        rEl.className = 'slot-box reward-filled' + isActR;
+        rEl.innerHTML = `<img class="slot-icon" src="${esc(getTagIconUrl(g.key))}" onerror="this.src='${WOTSTAT_FALLBACK_ICON}'" alt=""><span class="slot-name" style="color:var(--cyan);">${esc(g.name)}</span><button class="slot-clear" data-clear="reward" title="Сбросить">✕</button>`;
+        rEl.title = `Награда: ${g.name}`;
       }
+    }
+
+    function closePicker() {
+      state.activeSlotIdx = null;
+      document.getElementById('inlinePicker').classList.remove('open');
+      renderSlots();
     }
 
     function openPicker(idx) {
+      if (state.activeSlotIdx === idx && document.getElementById('inlinePicker').classList.contains('open')) {
+        closePicker();
+        return;
+      }
       state.activeSlotIdx = idx;
-      const modal = document.getElementById('pickerModal');
+      const panel = document.getElementById('inlinePicker');
       const search = document.getElementById('pickerSearch');
       const title = document.getElementById('pickerTitle');
+      search.value = '';
       if (idx === 'reward') {
-        title.textContent = 'Выберите желаемую награду';
-        search.style.display = 'none';
-        renderRewardPicker();
+        title.textContent = 'Награда';
+        renderRewardPicker('');
       } else {
-        title.textContent = `Выберите ингредиент (слот ${idx + 1})`;
-        search.style.display = 'block';
-        search.value = '';
+        title.textContent = `Ингредиент ${idx + 1}`;
         renderIngredientPicker('');
-        setTimeout(() => search.focus(), 30);
+        setTimeout(() => search.focus(), 20);
       }
-      modal.classList.add('open');
+      panel.classList.add('open');
+      renderSlots();
     }
 
-    function renderRewardPicker() {
+    function renderRewardPicker(q) {
       const list = document.getElementById('pickerList');
       const goals = (state.raw && state.raw.goals) || [];
-      const btns = [{ key: 'all', icon: '🎯', name: 'Любая награда' }, ...goals];
-      list.innerHTML = btns.map(g => `
-        <div class="pick-item" style="cursor:pointer;display:flex;align-items:center;gap:8px;" data-pick-goal="${esc(g.key)}">
-          <span style="font-size:18px;">${esc(g.icon)}</span>
-          <span style="font-size:13px;font-weight:600;">${esc(g.name)}</span>
+      const ql = (q || '').trim().toLowerCase();
+      const btns = [{ key: 'all', name: 'Любая' }, ...goals].filter(g => !ql || g.name.toLowerCase().includes(ql));
+      list.innerHTML = `
+        <div>
+          <div class="ws-cat-title">Цель похода (награда)</div>
+          <div class="ws-cards">
+            ${btns.map(g => {
+              const isSel = g.key !== 'all' && state.goal === g.key;
+              const isEx = g.key !== 'all' && state.goalExclude === g.key;
+              const cls = isEx ? 'selected-excl' : (isSel ? 'selected' : '');
+              const icon = g.key === 'all' ? `${WOTSTAT_ICON_HOST}/assets/ny_2027_big-t44j-cNs.png` : getTagIconUrl(g.key);
+              return `<div class="ws-card ${cls}" data-pick-goal="${esc(g.key)}" title="${esc(g.name)}"><img src="${esc(icon)}" onerror="this.src='${WOTSTAT_FALLBACK_ICON}'" alt=""><span>${esc(g.name)}</span></div>`;
+            }).join('')}
+          </div>
         </div>
-      `).join('');
+      `;
       list.querySelectorAll('[data-pick-goal]').forEach(el => {
-        el.onclick = () => {
-          state.goal = el.dataset.pickGoal;
+        el.onclick = (e) => {
+          const k = el.dataset.pickGoal;
+          if (k === 'all') {
+            state.goal = 'all';
+            state.goalExclude = '';
+          } else if (e.altKey) {
+            state.goal = 'all';
+            state.goalExclude = state.goalExclude === k ? '' : k;
+          } else {
+            state.goalExclude = '';
+            state.goal = k;
+          }
           localStorage.setItem('rw_goal', state.goal);
-          document.getElementById('pickerModal').classList.remove('open');
+          localStorage.setItem('rw_goal_excl', state.goalExclude);
+          closePicker();
           render();
         };
       });
@@ -710,26 +891,55 @@
 
     function renderIngredientPicker(q) {
       const list = document.getElementById('pickerList');
-      const ql = q.trim().toLowerCase();
-      const items = state.catalog.filter(it => !ql || it.label.toLowerCase().includes(ql) || it.tag.toLowerCase().includes(ql)).slice(0, 50);
+      const ql = (q || '').trim().toLowerCase();
+      const items = state.catalog.filter(it => !ql || it.label.toLowerCase().includes(ql) || it.tag.toLowerCase().includes(ql));
       if (!items.length) {
         list.innerHTML = `<div class="empty">Ничего не найдено</div>`;
         return;
       }
-      list.innerHTML = items.map(it => `
-        <div class="pick-item">
-          <div class="pick-title">${esc(it.label)}</div>
-          <div class="pick-qtys">
-            <button class="qty-btn" data-tag="${esc(it.tag)}" data-label="${esc(it.label)}" data-qty="">Любое</button>
-            ${it.qtys.slice(0, 10).map(qty => `<button class="qty-btn" data-tag="${esc(it.tag)}" data-label="${esc(it.label)}" data-qty="${qty}">${fmtInt(qty)}</button>`).join('')}
-          </div>
-        </div>
-      `).join('');
-      list.querySelectorAll('.qty-btn').forEach(btn => {
-        btn.onclick = () => {
-          const qty = btn.dataset.qty === '' ? null : Number(btn.dataset.qty);
-          state.slots[state.activeSlotIdx] = { tag: btn.dataset.tag, label: btn.dataset.label, qty };
-          document.getElementById('pickerModal').classList.remove('open');
+      const cur = state.slots[state.activeSlotIdx];
+      const byCat = new Map(WS_CATEGORIES.map(c => [c.id, []]));
+      for (const it of items) {
+        const cid = getTagCategory(it.tag);
+        if (!byCat.has(cid)) byCat.set(cid, []);
+        byCat.get(cid).push(it);
+      }
+      const sections = [];
+      for (const cat of WS_CATEGORIES) {
+        const catItems = byCat.get(cat.id) || [];
+        if (!catItems.length) continue;
+        const blocks = catItems.map(it => {
+          const iconUrl = getTagIconUrl(it.tag);
+          const qtys = [null, ...it.qtys.slice(0, 10)];
+          const cards = qtys.map(qty => {
+            const isMatch = cur && cur.tag === it.tag && cur.qty === qty;
+            const cls = isMatch ? (cur.exclude ? 'selected-excl' : 'selected') : '';
+            const lbl = qty === null ? 'Любое' : fmtInt(qty);
+            return `<div class="ws-card ${cls}" data-tag="${esc(it.tag)}" data-label="${esc(it.label)}" data-qty="${qty === null ? '' : qty}" title="${esc(it.label)} (${lbl})"><img src="${esc(iconUrl)}" onerror="this.src='${WOTSTAT_FALLBACK_ICON}'" alt=""><span>${esc(lbl)}</span></div>`;
+          }).join('');
+          const sub = (!cat.single || catItems.length > 1) ? `<div class="ws-item-sub">${esc(it.label)}</div>` : '';
+          return `${sub}<div class="ws-cards">${cards}</div>`;
+        }).join('');
+        sections.push(`<div><div class="ws-cat-title">${esc(cat.title)}</div>${blocks}</div>`);
+      }
+      list.innerHTML = sections.join('');
+      list.querySelectorAll('.ws-card').forEach(card => {
+        card.onclick = (e) => {
+          const qty = card.dataset.qty === '' ? null : Number(card.dataset.qty);
+          state.slots[state.activeSlotIdx] = {
+            tag: card.dataset.tag,
+            label: card.dataset.label,
+            qty,
+            exclude: Boolean(e.altKey),
+          };
+          const nextEmpty = state.slots.findIndex((s, idx) => idx !== state.activeSlotIdx && !s);
+          if (nextEmpty !== -1) {
+            state.activeSlotIdx = nextEmpty;
+            document.getElementById('pickerTitle').textContent = `Ингредиент ${nextEmpty + 1}`;
+            renderIngredientPicker(document.getElementById('pickerSearch').value);
+          } else {
+            closePicker();
+          }
           render();
         };
       });
@@ -943,7 +1153,7 @@
 
       const goalMap = Object.fromEntries((data.goals || []).map(g => [g.key, g]));
       const filtered = pool
-        .filter(r => state.goal === 'all' || r.goal === state.goal)
+        .filter(r => (state.goal === 'all' || r.goal === state.goal) && (!state.goalExclude || r.goal !== state.goalExclude))
         .sort((a, b) => {
           if (state.sortBy === 'roi_desc') {
             const ea = calcRecipeEconomics(a), eb = calcRecipeEconomics(b);
@@ -1584,7 +1794,9 @@
     document.getElementById('slotReward').onclick = (e) => {
       if (e.target && e.target.dataset.clear === 'reward') {
         state.goal = 'all';
+        state.goalExclude = '';
         localStorage.setItem('rw_goal', 'all');
+        localStorage.setItem('rw_goal_excl', '');
         render();
         return;
       }
@@ -1593,14 +1805,17 @@
     document.getElementById('btnClearSlots').onclick = () => {
       state.slots = [null, null, null];
       state.goal = 'all';
+      state.goalExclude = '';
       localStorage.setItem('rw_goal', 'all');
+      localStorage.setItem('rw_goal_excl', '');
+      closePicker();
       render();
     };
-    document.getElementById('btnClosePicker').onclick = () => document.getElementById('pickerModal').classList.remove('open');
-    document.getElementById('pickerModal').onclick = (e) => {
-      if (e.target.id === 'pickerModal') document.getElementById('pickerModal').classList.remove('open');
+    document.getElementById('btnClosePicker').onclick = closePicker;
+    document.getElementById('pickerSearch').oninput = (e) => {
+      if (state.activeSlotIdx === 'reward') renderRewardPicker(e.target.value);
+      else renderIngredientPicker(e.target.value);
     };
-    document.getElementById('pickerSearch').oninput = (e) => renderIngredientPicker(e.target.value);
 
     const clanState = {
       page: localStorage.getItem('rw_site_page') || 'raccoon',
