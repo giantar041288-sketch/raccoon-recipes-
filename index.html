@@ -676,7 +676,7 @@
 
     function splitItemNameQty(str) {
       const s = String(str || '').trim();
-      const tm = s.match(/^(.*?(?:\bтип\s*\d+|Т\d+))\s+([×x]?\d[\d\s]*)$/i);
+      const tm = s.match(/^(.*?(?:^|\s)(?:тип\s*\d+|Т\d+))\s+([×x]?\d[\d\s]*)$/i);
       if (tm) return [tm[1].trim(), tm[2].trim()];
       const am = s.match(/^(.*?)\s+([×x]?\d[\d\s]*)$/i);
       if (am) return [am[1].trim(), am[2].trim()];
@@ -1124,7 +1124,7 @@
 
     function isAiRecommended(r) {
       if (!r || Number(r.chance || 0) < 66) return false;
-      if (String(r.rewards || '').toLowerCase().includes('данные аэрофотосъёмки, тип 1')) return false;
+      if (/данные аэрофотосъ/i.test(r.rewards || '')) return false;
       const pairs = parseIngPairs(r);
       let boosterCreditsTotal = 0;
       let equipCoinTotal = 0;
