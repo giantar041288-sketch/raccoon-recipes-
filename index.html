@@ -1129,7 +1129,7 @@
         if (p.tag === 'nyLootboxFragment') return false;
         if (p.tag === 'gold' && p.amt > 100) return false;
         if (p.tag === 'crystal' && p.amt > 50) return false;
-        if (p.tag === 'recertificationForm' && p.amt > 2) return false;
+        if (p.tag === 'recertificationForm' && p.amt > 3) return false;
         if ((p.tag === 'universalBook' || p.tag === 'personalBook') && p.amt > 1) return false;
         if (/modernized/i.test(p.tag) && p.amt > 1) return false;
       }
