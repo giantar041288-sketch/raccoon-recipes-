@@ -1130,14 +1130,14 @@
       let equipCoinTotal = 0;
       for (const p of pairs) {
         if (p.tag === 'nyLootboxFragment') return false;
-        if (p.tag === 'gold' && p.amt > 100) return false;
-        if (p.tag === 'crystal' && p.amt > 50) return false;
-        if (p.tag === 'recertificationForm' && p.amt > 3) return false;
+        if (p.tag === 'gold' && p.qty > 100) return false;
+        if (p.tag === 'crystal' && p.qty > 50) return false;
+        if (p.tag === 'recertificationForm' && p.qty > 3) return false;
         if (p.tag === 'universalBook') return false;
-        if (p.tag === 'personalBook' && p.amt > 1) return false;
-        if (/modernized/i.test(p.tag) && p.amt > 1) return false;
-        if (p.tag === 'booster_credits') boosterCreditsTotal += p.amt;
-        if (p.tag === 'equipCoin') equipCoinTotal += p.amt;
+        if (p.tag === 'personalBook' && p.qty > 1) return false;
+        if (/modernized/i.test(p.tag) && p.qty > 1) return false;
+        if (p.tag === 'booster_credits') boosterCreditsTotal += p.qty;
+        if (p.tag === 'equipCoin') equipCoinTotal += p.qty;
       }
       if (boosterCreditsTotal > 1) return false;
       if (equipCoinTotal > 100) return false;
