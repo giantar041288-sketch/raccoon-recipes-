@@ -1137,6 +1137,7 @@
         if (p.tag === 'personalBook' && p.qty > 1) return false;
         if (/modernized/i.test(p.tag) && p.qty > 1) return false;
         if (p.tag === 'booster_credits') boosterCreditsTotal += p.qty;
+        if (/^booster_/.test(p.tag) && p.qty > 3) return false;
         if (p.tag === 'equipCoin') equipCoinTotal += p.qty;
       }
       if (boosterCreditsTotal > 1) return false;
