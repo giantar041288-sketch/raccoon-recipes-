@@ -42,17 +42,18 @@
     }
     .title { font-size: 16px; font-weight: 700; }
     .sub { font-size: 12px; color: var(--muted); margin-top: 3px; }
-    .controls { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
-    .tab-row { display: flex; flex-wrap: wrap; gap: 6px; }
+    .controls { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
+    .tab-row { display: flex; flex-wrap: wrap; gap: 5px; }
     button.tab, button.btn {
       background: #1e293b;
       color: #cbd5e1;
       border: 1px solid #334155;
       border-radius: 8px;
-      padding: 6px 11px;
-      font-size: 12px;
+      padding: 5px 9px;
+      font-size: 11.5px;
       font-weight: 600;
       cursor: pointer;
+      white-space: nowrap;
       transition: .15s;
     }
     button.tab:hover, button.btn:hover { border-color: #475569; color: #fff; }
@@ -407,20 +408,23 @@
 
       <div class="controls" style="margin-bottom:10px;">
         <div class="tab-row" id="riskTabs">
-          <button class="tab" data-risk="0">Все рецепты</button>
-          <button class="tab" data-risk="100">100% верняки</button>
-          <button class="tab active-cyan" data-risk="75">75–99%</button>
-          <button class="tab" data-risk="50">50–74%</button>
+          <button class="tab" data-risk="0" title="Показать все рецепты без фильтра по шансу">Все</button>
+          <button class="tab" data-risk="100" title="Только 100% верняки (от 3 попыток)">100%</button>
+          <button class="tab active-cyan" data-risk="75" title="Рецепты с шансом 75–99%">75–99%</button>
+          <button class="tab" data-risk="50" title="Рецепты с шансом 50–74%">50–74%</button>
         </div>
-        <button class="tab active-cyan" id="btnHideServer">🚫 Без серверных</button>
-        <button class="tab" id="btnHideFragments" title="Скрыть рецепты, где в ингредиентах есть Фрагмент новогоднего контейнера">🚫 Без фрагментов</button>
-        <button class="tab" id="btnHidePersonalBook" title="Скрыть рецепты, где в ингредиентах есть Персональное учебное пособие">🚫 Без перс. пособий</button>
-        <button class="tab active-gold" id="btnGroup">🧩 Группировать рецепты</button>
-        <button class="tab" id="btnOnlyProfit" title="Показать только рецепты, где награда дороже вложений">💎 Только выгодные</button>
-        <button class="tab" id="btnOnlyFav" title="Показать только избранные рецепты и отслеживать изменение их шанса">⭐ Избранное (0)</button>
-        <button class="tab" id="btnAiRec" title="Подборка AI: мало вложений, высокая выгода (включая редкие 1/1 и 2/2, которые стоит проверить)">🤖 Рекомендации AI (0)</button>
-        <button class="tab" id="btnSort" title="Сортировать по награде (от большего к меньшему) или по шансу">⇅ Сортировка: по шансу</button>
-        <button class="btn" id="btnRefresh">↻ Обновить</button>
+        <span style="width:1px;height:20px;background:#334155;margin:0 1px;"></span>
+        <button class="tab active-cyan" id="btnHideServer" title="Скрыть серверные рецепты (верняки с фиксированной ценой)">🚫 Серверные</button>
+        <button class="tab" id="btnHideFragments" title="Скрыть рецепты, где в ингредиентах есть Фрагмент новогоднего контейнера">🚫 Фрагменты</button>
+        <button class="tab" id="btnHidePersonalBook" title="Скрыть рецепты, где в ингредиентах есть Персональное учебное пособие">🚫 Пособия</button>
+        <span style="width:1px;height:20px;background:#334155;margin:0 1px;"></span>
+        <button class="tab active-gold" id="btnGroup" title="Группировать рецепты с одинаковыми ингредиентами">🧩 Группы</button>
+        <button class="tab" id="btnOnlyProfit" title="Показать только рецепты, где награда дороже вложений">💎 Выгодные</button>
+        <button class="tab" id="btnOnlyFav" title="Показать только избранные рецепты и отслеживать изменение их шанса">⭐ Избр. (0)</button>
+        <button class="tab" id="btnAiRec" title="Подборка AI: мало вложений, высокая выгода (включая редкие 1/1 и 2/2, которые стоит проверить)">🤖 AI (0)</button>
+        <span style="width:1px;height:20px;background:#334155;margin:0 1px;"></span>
+        <button class="tab" id="btnSort" title="Переключить сортировку">⇅ Шанс</button>
+        <button class="btn" id="btnRefresh" title="Обновить базу рецептов">↻</button>
       </div>
 
       <div class="slots-bar">
@@ -1172,14 +1176,14 @@
       document.getElementById('btnOnlyProfit').classList.toggle('active-cyan', state.onlyProfit);
       const favBtn = document.getElementById('btnOnlyFav');
       const favCount = Object.keys(state.favorites || {}).length;
-      favBtn.textContent = `⭐ Избранное (${favCount})`;
+      favBtn.textContent = `⭐ Избр. (${favCount})`;
       favBtn.classList.toggle('active-gold', state.onlyFav);
       if (state._aiCountFor !== data.recipes) {
         state._aiCount = (data.recipes || []).filter(r => !r.is_server && isAiRecommended(r)).length;
         state._aiCountFor = data.recipes;
       }
       const aiBtn = document.getElementById('btnAiRec');
-      aiBtn.textContent = `🤖 Рекомендации AI (${state._aiCount || 0})`;
+      aiBtn.textContent = `🤖 AI (${state._aiCount || 0})`;
       aiBtn.classList.toggle('active-cyan', state.onlyAiRec);
       const sortBtn = document.getElementById('btnSort');
       const thRew = document.getElementById('thReward');
@@ -1195,47 +1199,47 @@
       thCh.textContent = 'Шанс';
       thRaids.textContent = 'Попытки ⇅';
       if (state.sortBy === 'roi_desc') {
-        sortBtn.textContent = '💎 Выгода: лучше → хуже';
+        sortBtn.textContent = '💎 Выгода ▾';
         sortBtn.classList.add('active-cyan');
         thProf.textContent = 'Выгода ▾';
       } else if (state.sortBy === 'roi_asc') {
-        sortBtn.textContent = '📉 Выгода: хуже → лучше';
+        sortBtn.textContent = '📉 Выгода ▴';
         sortBtn.classList.add('active-cyan');
         thProf.textContent = 'Выгода ▴';
       } else if (state.sortBy === 'pph_desc') {
-        sortBtn.textContent = '⏱️ В час: лучше → хуже';
+        sortBtn.textContent = '⏱️ В час ▾';
         sortBtn.classList.add('active-cyan');
         thPph.textContent = 'В час ▾';
       } else if (state.sortBy === 'pph_asc') {
-        sortBtn.textContent = '⏱️ В час: хуже → лучше';
+        sortBtn.textContent = '⏱️ В час ▴';
         sortBtn.classList.add('active-cyan');
         thPph.textContent = 'В час ▴';
       } else if (state.sortBy === 'dur_asc') {
-        sortBtn.textContent = '⚡ Время: быстрее → дольше';
+        sortBtn.textContent = '⚡ Время ▴';
         sortBtn.classList.add('active-cyan');
         thDur.textContent = 'Время ▴';
       } else if (state.sortBy === 'dur_desc') {
-        sortBtn.textContent = '🐢 Время: дольше → быстрее';
+        sortBtn.textContent = '🐢 Время ▾';
         sortBtn.classList.add('active-cyan');
         thDur.textContent = 'Время ▾';
       } else if (state.sortBy === 'reward_desc') {
-        sortBtn.textContent = '⬇ Награда: больше → меньше';
+        sortBtn.textContent = '⬇ Награда';
         sortBtn.classList.add('active-cyan');
         thRew.textContent = 'Награда (что выпадает) ▾';
       } else if (state.sortBy === 'reward_asc') {
-        sortBtn.textContent = '⬆ Награда: меньше → больше';
+        sortBtn.textContent = '⬆ Награда';
         sortBtn.classList.add('active-cyan');
         thRew.textContent = 'Награда (что выпадает) ▴';
       } else if (state.sortBy === 'raids_desc') {
-        sortBtn.textContent = '⬇ Попытки: больше → меньше';
+        sortBtn.textContent = '⬇ Попытки';
         sortBtn.classList.add('active-cyan');
         thRaids.textContent = 'Попытки ▾';
       } else if (state.sortBy === 'raids_asc') {
-        sortBtn.textContent = '⬆ Попытки: меньше → больше';
+        sortBtn.textContent = '⬆ Попытки';
         sortBtn.classList.add('active-cyan');
         thRaids.textContent = 'Попытки ▴';
       } else {
-        sortBtn.textContent = '⇅ Сортировка: по шансу';
+        sortBtn.textContent = '⇅ Шанс';
         sortBtn.classList.remove('active-cyan');
         thCh.textContent = 'Шанс ▾';
       }
