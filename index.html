@@ -1124,6 +1124,7 @@
 
     function isAiRecommended(r) {
       if (!r || Number(r.chance || 0) < 66) return false;
+      if (String(r.rewards || '').toLowerCase().includes('данные аэрофотосъёмки, тип 1')) return false;
       const pairs = parseIngPairs(r);
       let boosterCreditsTotal = 0;
       for (const p of pairs) {
