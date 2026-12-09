@@ -414,6 +414,7 @@
         </div>
         <button class="tab active-cyan" id="btnHideServer">🚫 Без серверных</button>
         <button class="tab" id="btnHideFragments" title="Скрыть рецепты, где в ингредиентах есть Фрагмент новогоднего контейнера">🚫 Без фрагментов</button>
+        <button class="tab" id="btnHidePersonalBook" title="Скрыть рецепты, где в ингредиентах есть Персональное учебное пособие">🚫 Без перс. пособий</button>
         <button class="tab active-gold" id="btnGroup">🧩 Группировать рецепты</button>
         <button class="tab" id="btnOnlyProfit" title="Показать только рецепты, где награда дороже вложений">💎 Только выгодные</button>
         <button class="tab" id="btnOnlyFav" title="Показать только избранные рецепты и отслеживать изменение их шанса">⭐ Избранное (0)</button>
@@ -596,6 +597,7 @@
       })(),
       hideServer: localStorage.getItem('rw_hide_server') !== '0',
       hideFragments: localStorage.getItem('rw_hide_fragments') === '1',
+      hidePersonalBook: localStorage.getItem('rw_hide_personal_book') === '1',
       groupSimilar: localStorage.getItem('rw_group') !== '0',
       onlyProfit: localStorage.getItem('rw_only_profit') === '1',
       onlyFav: localStorage.getItem('rw_only_fav') === '1',
@@ -1165,6 +1167,7 @@
       });
       document.getElementById('btnHideServer').classList.toggle('active-cyan', state.hideServer);
       document.getElementById('btnHideFragments').classList.toggle('active-cyan', state.hideFragments);
+      document.getElementById('btnHidePersonalBook').classList.toggle('active-cyan', state.hidePersonalBook);
       document.getElementById('btnGroup').classList.toggle('active-gold', state.groupSimilar);
       document.getElementById('btnOnlyProfit').classList.toggle('active-cyan', state.onlyProfit);
       const favBtn = document.getElementById('btnOnlyFav');
@@ -1241,6 +1244,7 @@
 
       let pool = (data.recipes || []).filter(r => {
         if (state.hideFragments && parseIngPairs(r).some(p => p.tag === 'nyLootboxFragment')) return false;
+        if (state.hidePersonalBook && parseIngPairs(r).some(p => p.tag === 'personalBook')) return false;
         if (state.onlyFav) {
           if (!findFav(r)) return false;
           if (!matchesSlots(r)) return false;
@@ -1697,6 +1701,11 @@
     document.getElementById('btnHideFragments').onclick = () => {
       state.hideFragments = !state.hideFragments;
       localStorage.setItem('rw_hide_fragments', state.hideFragments ? '1' : '0');
+      render();
+    };
+    document.getElementById('btnHidePersonalBook').onclick = () => {
+      state.hidePersonalBook = !state.hidePersonalBook;
+      localStorage.setItem('rw_hide_personal_book', state.hidePersonalBook ? '1' : '0');
       render();
     };
     document.getElementById('btnGroup').onclick = () => {
