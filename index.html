@@ -1127,6 +1127,7 @@
       if (String(r.rewards || '').toLowerCase().includes('данные аэрофотосъёмки, тип 1')) return false;
       const pairs = parseIngPairs(r);
       let boosterCreditsTotal = 0;
+      let equipCoinTotal = 0;
       for (const p of pairs) {
         if (p.tag === 'nyLootboxFragment') return false;
         if (p.tag === 'gold' && p.amt > 100) return false;
@@ -1136,8 +1137,10 @@
         if (p.tag === 'personalBook' && p.amt > 1) return false;
         if (/modernized/i.test(p.tag) && p.amt > 1) return false;
         if (p.tag === 'booster_credits') boosterCreditsTotal += p.amt;
+        if (p.tag === 'equipCoin') equipCoinTotal += p.amt;
       }
       if (boosterCreditsTotal > 1) return false;
+      if (equipCoinTotal > 100) return false;
       const ec = calcRecipeEconomics(r);
       if (!(ec.cost > 0 && ec.reward > 0)) return false;
       if (['lootbox', 'gold', 'crystal', 'premium'].includes(r.goal)) {
