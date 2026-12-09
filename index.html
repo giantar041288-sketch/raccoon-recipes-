@@ -417,6 +417,7 @@
         <button class="tab active-gold" id="btnGroup">🧩 Группировать рецепты</button>
         <button class="tab" id="btnOnlyProfit" title="Показать только рецепты, где награда дороже вложений">💎 Только выгодные</button>
         <button class="tab" id="btnOnlyFav" title="Показать только избранные рецепты и отслеживать изменение их шанса">⭐ Избранное (0)</button>
+        <button class="tab" id="btnAiRec" title="Подборка AI: мало вложений, высокая выгода (включая редкие 1/1 и 2/2, которые стоит проверить)">🤖 Рекомендации AI (0)</button>
         <button class="tab" id="btnSort" title="Сортировать по награде (от большего к меньшему) или по шансу">⇅ Сортировка: по шансу</button>
         <button class="btn" id="btnRefresh">↻ Обновить</button>
       </div>
@@ -598,6 +599,7 @@
       groupSimilar: localStorage.getItem('rw_group') !== '0',
       onlyProfit: localStorage.getItem('rw_only_profit') === '1',
       onlyFav: localStorage.getItem('rw_only_fav') === '1',
+      onlyAiRec: localStorage.getItem('rw_only_ai') === '1',
       favorites: (() => { try { return JSON.parse(localStorage.getItem('rw_favorites') || '{}') || {}; } catch (e) { return {}; } })(),
       sortBy: localStorage.getItem('rw_sort') || 'chance',
       query: '',
@@ -1120,6 +1122,22 @@
       return { cost, reward, profit, roi, durSec, durHours, profitPerHour };
     }
 
+    function isAiRecommended(r) {
+      if (!r || Number(r.chance || 0) < 66) return false;
+      const pairs = parseIngPairs(r);
+      for (const p of pairs) {
+        if (p.tag === 'nyLootboxFragment') return false;
+        if (p.tag === 'gold' && p.amt > 100) return false;
+        if (p.tag === 'crystal' && p.amt > 50) return false;
+      }
+      const ec = calcRecipeEconomics(r);
+      if (!(ec.cost > 0 && ec.reward > 0)) return false;
+      if (['lootbox', 'gold', 'crystal', 'premium'].includes(r.goal)) {
+        return ec.cost <= 250000 && ec.roi >= 2.0 && ec.profit >= 100000;
+      }
+      return ec.cost <= 350000 && ec.profit >= 400000 && ec.roi >= 3.0 && (ec.profitPerHour === null || ec.profitPerHour >= 100000);
+    }
+
     function render() {
       if (!state.raw) return;
       const data = state.raw;
@@ -1141,6 +1159,13 @@
       const favCount = Object.keys(state.favorites || {}).length;
       favBtn.textContent = `⭐ Избранное (${favCount})`;
       favBtn.classList.toggle('active-gold', state.onlyFav);
+      if (state._aiCountFor !== data.recipes) {
+        state._aiCount = (data.recipes || []).filter(r => !r.is_server && isAiRecommended(r)).length;
+        state._aiCountFor = data.recipes;
+      }
+      const aiBtn = document.getElementById('btnAiRec');
+      aiBtn.textContent = `🤖 Рекомендации AI (${state._aiCount || 0})`;
+      aiBtn.classList.toggle('active-cyan', state.onlyAiRec);
       const sortBtn = document.getElementById('btnSort');
       const thRew = document.getElementById('thReward');
       const thProf = document.getElementById('thProfit');
@@ -1206,6 +1231,12 @@
         if (state.hideFragments && parseIngPairs(r).some(p => p.tag === 'nyLootboxFragment')) return false;
         if (state.onlyFav) {
           if (!findFav(r)) return false;
+          if (!matchesSlots(r)) return false;
+          return true;
+        }
+        if (state.onlyAiRec) {
+          if (state.hideServer && r.is_server) return false;
+          if (!isAiRecommended(r)) return false;
           if (!matchesSlots(r)) return false;
           return true;
         }
@@ -1668,7 +1699,24 @@
     };
     document.getElementById('btnOnlyFav').onclick = () => {
       state.onlyFav = !state.onlyFav;
+      if (state.onlyFav) {
+        state.onlyAiRec = false;
+        localStorage.setItem('rw_only_ai', '0');
+      }
       localStorage.setItem('rw_only_fav', state.onlyFav ? '1' : '0');
+      render();
+    };
+    document.getElementById('btnAiRec').onclick = () => {
+      state.onlyAiRec = !state.onlyAiRec;
+      if (state.onlyAiRec) {
+        state.onlyFav = false;
+        localStorage.setItem('rw_only_fav', '0');
+        if (state.sortBy === 'chance') {
+          state.sortBy = 'pph_desc';
+          localStorage.setItem('rw_sort', state.sortBy);
+        }
+      }
+      localStorage.setItem('rw_only_ai', state.onlyAiRec ? '1' : '0');
       render();
     };
     document.getElementById('btnSort').onclick = () => {
