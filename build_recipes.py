@@ -19,6 +19,7 @@ WOTSTAT_ENDPOINTS = (
     "https://ru.wotstat.info/api/db",
     "https://mtstat.info/api/db",
 )
+REBALANCE_UTC = "2026-12-09 05:15:00"
 
 GOAL_META = [
     {"key": "lootbox", "name": "Контейнеры", "icon": "🎁"},
@@ -218,6 +219,127 @@ def _fetch_lebwa_group(gkey: str) -> list[dict]:
     return collected
 
 
+def _extract_event_rewards(row: dict) -> list[dict]:
+    rews: list[dict] = []
+    for col, kind, tag in (
+        ("freeXP", "currency", "freeXP"),
+        ("credits", "currency", "credits"),
+        ("gold", "currency", "gold"),
+        ("crystal", "currency", "crystal"),
+        ("equipCoin", "currency", "equipCoin"),
+        ("lootboxFragments", "resource", "nyLootboxFragment"),
+        ("premiumPlus", "resource", "premiumPlus"),
+        ("premium", "resource", "premium"),
+    ):
+        val = int(row.get(col) or 0)
+        if val > 0:
+            rews.append({"kind": kind, "tag": tag, "amount": val})
+    for t_col, c_col, kind in (
+        ("lb_tag", "lb_cnt", "lootbox"),
+        ("cb_tag", "cb_cnt", "crewBook"),
+        ("bs_tag", "bs_cnt", "booster"),
+        ("it_tag", "it_cnt", "item"),
+        ("eq_tag", "eq_cnt", "equip"),
+    ):
+        tags = row.get(t_col) or []
+        cnts = row.get(c_col) or []
+        for tg, cn in zip(tags, cnts):
+            if int(cn or 0) > 0:
+                rews.append({"kind": kind, "tag": str(tg), "amount": int(cn)})
+    return rews
+
+
+def _fetch_rebalance_overrides() -> dict[str, dict]:
+    """
+    Определяет рецепты, у которых после ребаланса (REBALANCE_UTC) заметно изменились шансы,
+    и собирает для них чистую статистику отдельно ДО и ПОСЛЕ ребаланса.
+    """
+    sql_detect = f"""
+    SELECT
+        arrayMap(x -> (x.1, toInt64(x.2)), arraySort(arrayZip(ingredients.tag, ingredients.amount))) AS ings,
+        countIf(dateTime < toDateTime('{REBALANCE_UTC}')) AS pre_total,
+        countIf(dateTime < toDateTime('{REBALANCE_UTC}') AND freeXP > 0) AS pre_fxp,
+        countIf(dateTime >= toDateTime('{REBALANCE_UTC}')) AS post_total,
+        countIf(dateTime >= toDateTime('{REBALANCE_UTC}') AND freeXP > 0) AS post_fxp,
+        countIf(dateTime < toDateTime('{REBALANCE_UTC}') AND credits > 0) AS pre_cred,
+        countIf(dateTime >= toDateTime('{REBALANCE_UTC}') AND credits > 0) AS post_cred
+    FROM WOT.Event_OnRaccoonRaidReward
+    WHERE region = 'RU' AND dateTime >= toDateTime('2026-12-01 00:00:00') AND length(ingredients.tag) = 3
+    GROUP BY ings
+    HAVING pre_total >= 10 AND post_total >= 10
+    """
+    detect_rows = _wotstat_query(sql_detect, timeout=30)
+    rebal_keys: set[str] = set()
+    for r in detect_rows:
+        pre_t = max(1, int(r.get("pre_total") or 0))
+        post_t = max(1, int(r.get("post_total") or 0))
+        pre_fxp = int(r.get("pre_fxp") or 0)
+        post_fxp = int(r.get("post_fxp") or 0)
+        pre_cred = int(r.get("pre_cred") or 0)
+        post_cred = int(r.get("post_cred") or 0)
+        fxp_diff = abs(pre_fxp / pre_t - post_fxp / post_t)
+        cred_diff = abs(pre_cred / pre_t - post_cred / post_t)
+        if (fxp_diff >= 0.12 and (pre_fxp >= 5 or post_fxp >= 5)) or (
+            cred_diff >= 0.12 and (pre_cred >= 5 or post_cred >= 5)
+        ):
+            key_ings = sorted((str(t).removesuffix("_common"), int(a)) for t, a in (r.get("ings") or []))
+            rebal_keys.add("|".join(f"{t}:{q}" for t, q in key_ings))
+
+    if not rebal_keys:
+        return {}
+
+    sql_outcomes = f"""
+    SELECT
+        arrayMap(x -> (x.1, toInt64(x.2)), arraySort(arrayZip(ingredients.tag, ingredients.amount))) AS ings,
+        dateTime >= toDateTime('{REBALANCE_UTC}') AS is_post,
+        freeXP, credits, gold, crystal, equipCoin, premium, premiumPlus, lootboxFragments,
+        crewBooks.tag AS cb_tag, crewBooks.count AS cb_cnt,
+        boosters.tag AS bs_tag, boosters.count AS bs_cnt,
+        items.tag AS it_tag, items.count AS it_cnt,
+        lootboxes.tag AS lb_tag, lootboxes.count AS lb_cnt,
+        equip.tag AS eq_tag, equip.count AS eq_cnt,
+        count() AS cnt
+    FROM WOT.Event_OnRaccoonRaidReward
+    WHERE region = 'RU' AND dateTime >= toDateTime('2026-12-01 00:00:00') AND length(ingredients.tag) = 3
+    GROUP BY ings, is_post, freeXP, credits, gold, crystal, equipCoin, premium, premiumPlus, lootboxFragments,
+        cb_tag, cb_cnt, bs_tag, bs_cnt, it_tag, it_cnt, lb_tag, lb_cnt, eq_tag, eq_cnt
+    """
+    outcome_rows = _wotstat_query(sql_outcomes, timeout=45)
+    by_ing: dict[str, dict] = {}
+    for r in outcome_rows:
+        key_ings = sorted((str(t).removesuffix("_common"), int(a)) for t, a in (r.get("ings") or []))
+        ing_key = "|".join(f"{t}:{q}" for t, q in key_ings)
+        if ing_key not in rebal_keys:
+            continue
+        is_post = bool(r.get("is_post"))
+        cnt = int(r.get("cnt") or 0)
+        if cnt <= 0:
+            continue
+        entry = by_ing.setdefault(ing_key, {"pre_total": 0, "post_total": 0, "goals": {}})
+        if is_post:
+            entry["post_total"] += cnt
+        else:
+            entry["pre_total"] += cnt
+
+        rews = _extract_event_rewards(r)
+        gkey = _ws_goal(rews)
+        if not gkey:
+            continue
+        g_entry = entry["goals"].setdefault(gkey, {"pre_raids": 0, "post_raids": 0, "post_drops": {}})
+        if is_post:
+            g_entry["post_raids"] += cnt
+            rew_str = ", ".join(
+                f"{_label(rw['kind'], rw['tag'])} {int(rw['amount']):,}".replace(",", " ")
+                for rw in rews[:3]
+            )
+            if rew_str:
+                g_entry["post_drops"][rew_str] = g_entry["post_drops"].get(rew_str, 0) + cnt
+        else:
+            g_entry["pre_raids"] += cnt
+
+    return by_ing
+
+
 def build() -> dict:
     merged: dict[tuple, dict] = {}
     lebwa_meta = {"total_raids": 0, "own_raids": 0, "total_recipes": 0, "ok": False}
@@ -334,17 +456,50 @@ def build() -> dict:
                     for lbl, cnt in sorted_drops[:3]
                 )
 
+    rebal_data = _fetch_rebalance_overrides()
+    for (_gk, _k_ings), rec in merged.items():
+        rb = rebal_data.get(rec.get("ing_key", ""))
+        if not rb or rb["post_total"] <= 0 or rb["pre_total"] <= 0:
+            continue
+        g_info = rb["goals"].get(rec["goal"])
+        if not g_info:
+            continue
+        pre_t = rb["pre_total"]
+        post_t = rb["post_total"]
+        old_ch = round(g_info["pre_raids"] / pre_t * 100, 1)
+        new_ch = round(g_info["post_raids"] / post_t * 100, 1)
+        rec["rebalanced"] = True
+        rec["old_chance"] = old_ch
+        rec["chance_diff"] = round(new_ch - old_ch, 1)
+        rec["chance"] = new_ch
+        rec["raids"] = g_info["post_raids"]
+        rec["total_raids"] = post_t
+        rec["ws_raids"] = g_info["post_raids"]
+        rec["ws_total"] = post_t
+        if g_info["post_drops"]:
+            sorted_post = sorted(g_info["post_drops"].items(), key=lambda x: -x[1])
+            if len(sorted_post) == 1:
+                rec["rewards"] = sorted_post[0][0]
+            else:
+                rec["rewards"] = ", ".join(
+                    f"{round(cnt / post_t * 100)}% {lbl} ({cnt}×)"
+                    for lbl, cnt in sorted_post[:3]
+                )
+
     all_list = list(merged.values())
     for rec in all_list:
         rec["source_label"] = " + ".join(rec["sources"])
 
     all_list.sort(key=lambda x: (-int(x["is_server"]), -x["chance"], -x["total_raids"], -x["raids"]))
 
+    rebal_count = sum(1 for r in all_list if r.get("rebalanced"))
     payload = {
         "updated_ts": int(time.time()),
         "lebwa": lebwa_meta,
         "wotstat": wotstat_meta,
         "total_unique": len(merged),
+        "rebalanced_count": rebal_count,
+        "rebalance_date": "2026-12-09 08:15 МСК",
         "goals": GOAL_META,
         "recipes": all_list,
     }

@@ -212,6 +212,25 @@
       border-radius: 4px;
       line-height: 1.1;
     }
+    .badge-rebal {
+      display: inline-block;
+      margin-left: 5px;
+      padding: 1px 5px;
+      font-size: 10px;
+      font-weight: 700;
+      line-height: 1.25;
+      border-radius: 5px;
+      color: #fdba74;
+      background: rgba(249, 115, 22, 0.16);
+      border: 1px solid rgba(249, 115, 22, 0.42);
+      vertical-align: middle;
+      white-space: nowrap;
+    }
+    .tab.active-orange {
+      border-color: rgba(249, 115, 22, 0.6);
+      background: rgba(249, 115, 22, 0.18);
+      color: #fdba74;
+    }
     .slot-clear {
       position: absolute;
       right: 4px;
@@ -422,6 +441,7 @@
         <button class="tab" id="btnOnlyProfit" title="Показать только рецепты, где награда дороже вложений">💎 Выгодные</button>
         <button class="tab" id="btnOnlyFav" title="Показать только избранные рецепты и отслеживать изменение их шанса">⭐ Избр. (0)</button>
         <button class="tab" id="btnOnlySuper" title="Супер-избранное: самые сочные рецепты">🔥 Супер (0)</button>
+        <button class="tab" id="btnOnlyRebalanced" title="Рецепты, шансы которых изменены разработчиками 9 дек 08:15 МСК (показаны актуальные шансы после ребаланса)">⚡ Изменён (0)</button>
         <button class="tab" id="btnAiRec" title="Подборка AI: мало вложений, высокая выгода (включая редкие 1/1 и 2/2, которые стоит проверить)">🤖 AI (0)</button>
         <span style="width:1px;height:20px;background:#334155;margin:0 1px;"></span>
         <button class="tab" id="btnSort" title="Переключить сортировку">⇅ Шанс</button>
@@ -607,6 +627,7 @@
       onlyProfit: localStorage.getItem('rw_only_profit') === '1',
       onlyFav: localStorage.getItem('rw_only_fav') === '1',
       onlySuper: localStorage.getItem('rw_only_super') === '1',
+      onlyRebalanced: localStorage.getItem('rw_only_rebal') === '1',
       onlyAiRec: localStorage.getItem('rw_only_ai') === '1',
       favorites: (() => { try { return JSON.parse(localStorage.getItem('rw_favorites') || '{}') || {}; } catch (e) { return {}; } })(),
       superFavorites: (() => { try { return JSON.parse(localStorage.getItem('rw_super_favorites') || '{}') || {}; } catch (e) { return {}; } })(),
@@ -1074,6 +1095,9 @@
           total_raids: Math.max(...items.map(i => i.total_raids)),
           duration: Number(p.duration || 0) || Math.max(0, ...items.map(i => Number(i.duration || 0))),
           is_server: items.some(i => i.is_server),
+          rebalanced: Boolean(p.rebalanced || items.some(i => i.rebalanced)),
+          old_chance: p.old_chance,
+          chance_diff: p.chance_diff,
           source_label: sources.join(' + '),
         });
       }
@@ -1190,6 +1214,15 @@
       const superCount = Object.keys(state.superFavorites || {}).length;
       superBtn.textContent = `🔥 Супер (${superCount})`;
       superBtn.classList.toggle('active-gold', state.onlySuper);
+      if (state._rebalCountFor !== data.recipes) {
+        state._rebalCount = (data.recipes || []).filter(r => r.rebalanced).length;
+        state._rebalCountFor = data.recipes;
+      }
+      const rebalBtn = document.getElementById('btnOnlyRebalanced');
+      if (rebalBtn) {
+        rebalBtn.textContent = `⚡ Изменён (${state._rebalCount || 0})`;
+        rebalBtn.classList.toggle('active-orange', state.onlyRebalanced);
+      }
       if (state._aiCountFor !== data.recipes) {
         state._aiCount = (data.recipes || []).filter(r => !r.is_server && isAiRecommended(r)).length;
         state._aiCountFor = data.recipes;
@@ -1268,6 +1301,12 @@
         }
         if (state.onlySuper) {
           if (!findSuper(r)) return false;
+          if (!matchesSlots(r)) return false;
+          return true;
+        }
+        if (state.onlyRebalanced) {
+          if (!r.rebalanced) return false;
+          if (state.hideServer && r.is_server) return false;
           if (!matchesSlots(r)) return false;
           return true;
         }
@@ -1445,15 +1484,28 @@
         const starTitle = fav ? 'Убрать из избранного' : 'Добавить в избранное';
         const superStyle = sfav ? 'opacity:1;' : 'opacity:0.28;filter:grayscale(1);';
         const superTitle = sfav ? 'Убрать из супер-избранного' : 'Добавить в супер-избранное';
+        let rebalBadgeHtml = '';
+        let rebalDeltaHtml = '';
+        if (r.rebalanced) {
+          const oldCh = Number(r.old_chance ?? r.chance);
+          const diffCh = Number(r.chance_diff ?? 0);
+          const sign = diffCh > 0 ? '+' : '';
+          const col = diffCh > 0 ? '#4ade80' : '#f87171';
+          const tip = `Шансы изменены разработчиками 9 дек 08:15 МСК: было ${oldCh.toFixed(1)}% → стало ${Number(r.chance).toFixed(1)}% (${sign}${diffCh.toFixed(1)}%)`;
+          rebalBadgeHtml = `<span class="badge-rebal" title="${esc(tip)}">⚡ Изменён</span>`;
+          if (!chDeltaHtml && Math.abs(diffCh) >= 0.1) {
+            rebalDeltaHtml = `<div style="font-size:10.5px;color:${col};white-space:nowrap;" title="${esc(tip)}">было ${oldCh.toFixed(1)}% (${sign}${diffCh.toFixed(1)}%)</div>`;
+          }
+        }
         return `
           <tr>
-            <td style="white-space:nowrap;"><button type="button" data-fav-idx="${idx}" title="${starTitle}" style="background:none;border:none;color:${starColor};font-size:15px;cursor:pointer;padding:0 3px 0 0;vertical-align:middle;line-height:1;">${starChar}</button><button type="button" data-super-idx="${idx}" title="${superTitle}" style="background:none;border:none;font-size:13px;cursor:pointer;padding:0 5px 0 0;vertical-align:middle;line-height:1;${superStyle}">🔥</button>${esc(g.icon)} <span style="color:#cbd5e1;">${esc(g.name)}</span></td>
+            <td style="white-space:nowrap;"><button type="button" data-fav-idx="${idx}" title="${starTitle}" style="background:none;border:none;color:${starColor};font-size:15px;cursor:pointer;padding:0 3px 0 0;vertical-align:middle;line-height:1;">${starChar}</button><button type="button" data-super-idx="${idx}" title="${superTitle}" style="background:none;border:none;font-size:13px;cursor:pointer;padding:0 5px 0 0;vertical-align:middle;line-height:1;${superStyle}">🔥</button>${esc(g.icon)} <span style="color:#cbd5e1;">${esc(g.name)}</span>${rebalBadgeHtml}</td>
             <td>${formatIngredientsHtml(r.ingredients)}</td>
             <td>${formatRewardsHtml(r.rewards)}</td>
             ${profitCellHtml(r, ec)}
             ${durCellHtml(ec)}
             ${perHourCellHtml(ec)}
-            <td class="num ${chCls}" style="font-weight:700;"><div>${Number(r.chance).toFixed(1)}%</div>${chDeltaHtml}</td>
+            <td class="num ${chCls}" style="font-weight:700;"><div>${Number(r.chance).toFixed(1)}%</div>${chDeltaHtml || rebalDeltaHtml}</td>
             ${raidsCellHtml(r, track)}
             <td>${sourceLinksHtml(r)}</td>
           </tr>
@@ -1580,6 +1632,7 @@
         for (const r of state.raw.recipes) {
           if (srvSet.has(r.ing_key)) r.is_server = true;
           if (!r.duration && wsDurByIng.has(r.ing_key)) r.duration = wsDurByIng.get(r.ing_key);
+          if (r.rebalanced) continue;
           const lbT = lbTotalByIng.get(r.ing_key) ?? Number(r.lb_total || 0);
           const wsT = wsTotalByIng.get(r.ing_key) ?? Number(r.ws_total || 0);
           r.lb_total = lbT;
@@ -1755,8 +1808,10 @@
       state.onlyFav = !state.onlyFav;
       if (state.onlyFav) {
         state.onlySuper = false;
+        state.onlyRebalanced = false;
         state.onlyAiRec = false;
         localStorage.setItem('rw_only_super', '0');
+        localStorage.setItem('rw_only_rebal', '0');
         localStorage.setItem('rw_only_ai', '0');
       }
       localStorage.setItem('rw_only_fav', state.onlyFav ? '1' : '0');
@@ -1766,11 +1821,26 @@
       state.onlySuper = !state.onlySuper;
       if (state.onlySuper) {
         state.onlyFav = false;
+        state.onlyRebalanced = false;
         state.onlyAiRec = false;
         localStorage.setItem('rw_only_fav', '0');
+        localStorage.setItem('rw_only_rebal', '0');
         localStorage.setItem('rw_only_ai', '0');
       }
       localStorage.setItem('rw_only_super', state.onlySuper ? '1' : '0');
+      render();
+    };
+    document.getElementById('btnOnlyRebalanced').onclick = () => {
+      state.onlyRebalanced = !state.onlyRebalanced;
+      if (state.onlyRebalanced) {
+        state.onlyFav = false;
+        state.onlySuper = false;
+        state.onlyAiRec = false;
+        localStorage.setItem('rw_only_fav', '0');
+        localStorage.setItem('rw_only_super', '0');
+        localStorage.setItem('rw_only_ai', '0');
+      }
+      localStorage.setItem('rw_only_rebal', state.onlyRebalanced ? '1' : '0');
       render();
     };
     document.getElementById('btnAiRec').onclick = () => {
@@ -1778,8 +1848,10 @@
       if (state.onlyAiRec) {
         state.onlyFav = false;
         state.onlySuper = false;
+        state.onlyRebalanced = false;
         localStorage.setItem('rw_only_fav', '0');
         localStorage.setItem('rw_only_super', '0');
+        localStorage.setItem('rw_only_rebal', '0');
         if (state.sortBy === 'chance') {
           state.sortBy = 'pph_desc';
           localStorage.setItem('rw_sort', state.sortBy);
