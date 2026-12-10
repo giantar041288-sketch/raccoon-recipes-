@@ -421,6 +421,7 @@
         <button class="tab active-gold" id="btnGroup" title="Группировать рецепты с одинаковыми ингредиентами">🧩 Группы</button>
         <button class="tab" id="btnOnlyProfit" title="Показать только рецепты, где награда дороже вложений">💎 Выгодные</button>
         <button class="tab" id="btnOnlyFav" title="Показать только избранные рецепты и отслеживать изменение их шанса">⭐ Избр. (0)</button>
+        <button class="tab" id="btnOnlySuper" title="Супер-избранное: самые сочные рецепты">🔥 Супер (0)</button>
         <button class="tab" id="btnAiRec" title="Подборка AI: мало вложений, высокая выгода (включая редкие 1/1 и 2/2, которые стоит проверить)">🤖 AI (0)</button>
         <span style="width:1px;height:20px;background:#334155;margin:0 1px;"></span>
         <button class="tab" id="btnSort" title="Переключить сортировку">⇅ Шанс</button>
@@ -605,8 +606,10 @@
       groupSimilar: localStorage.getItem('rw_group') !== '0',
       onlyProfit: localStorage.getItem('rw_only_profit') === '1',
       onlyFav: localStorage.getItem('rw_only_fav') === '1',
+      onlySuper: localStorage.getItem('rw_only_super') === '1',
       onlyAiRec: localStorage.getItem('rw_only_ai') === '1',
       favorites: (() => { try { return JSON.parse(localStorage.getItem('rw_favorites') || '{}') || {}; } catch (e) { return {}; } })(),
+      superFavorites: (() => { try { return JSON.parse(localStorage.getItem('rw_super_favorites') || '{}') || {}; } catch (e) { return {}; } })(),
       sortBy: localStorage.getItem('rw_sort') || 'chance',
       query: '',
       slots: [null, null, null], // { tag, label, qty: number|null, exclude?: boolean }
@@ -619,19 +622,24 @@
     function getFavKey(r) {
       return `${r.goal || 'all'}|${r.ing_key || r.ingredients || ''}`;
     }
-    function findFav(r) {
+    function findFavIn(map, r) {
       const k = getFavKey(r);
-      if (state.favorites[k]) return { key: k, data: state.favorites[k] };
+      if (map[k]) return { key: k, data: map[k] };
       if (r.ing_key) {
         const suffix = `|${r.ing_key}`;
-        for (const [fk, fv] of Object.entries(state.favorites)) {
+        for (const [fk, fv] of Object.entries(map)) {
           if (fk.endsWith(suffix)) return { key: fk, data: fv };
         }
       }
       return null;
     }
+    function findFav(r) { return findFavIn(state.favorites, r); }
+    function findSuper(r) { return findFavIn(state.superFavorites, r); }
     function saveFavorites() {
       try { localStorage.setItem('rw_favorites', JSON.stringify(state.favorites)); } catch (e) {}
+    }
+    function saveSuperFavorites() {
+      try { localStorage.setItem('rw_super_favorites', JSON.stringify(state.superFavorites)); } catch (e) {}
     }
 
     let _nameToTagCache = null;
@@ -1178,6 +1186,10 @@
       const favCount = Object.keys(state.favorites || {}).length;
       favBtn.textContent = `⭐ Избр. (${favCount})`;
       favBtn.classList.toggle('active-gold', state.onlyFav);
+      const superBtn = document.getElementById('btnOnlySuper');
+      const superCount = Object.keys(state.superFavorites || {}).length;
+      superBtn.textContent = `🔥 Супер (${superCount})`;
+      superBtn.classList.toggle('active-gold', state.onlySuper);
       if (state._aiCountFor !== data.recipes) {
         state._aiCount = (data.recipes || []).filter(r => !r.is_server && isAiRecommended(r)).length;
         state._aiCountFor = data.recipes;
@@ -1251,6 +1263,11 @@
         if (state.hidePersonalBook && parseIngPairs(r).some(p => p.tag === 'personalBook')) return false;
         if (state.onlyFav) {
           if (!findFav(r)) return false;
+          if (!matchesSlots(r)) return false;
+          return true;
+        }
+        if (state.onlySuper) {
+          if (!findSuper(r)) return false;
           if (!matchesSlots(r)) return false;
           return true;
         }
@@ -1409,51 +1426,63 @@
         const chCls = r.chance >= 99.9 ? 'pos' : (r.chance >= 70 ? 'gold' : 'sky');
         const ec = calcRecipeEconomics(r);
         const fav = findFav(r);
+        const sfav = findSuper(r);
+        const track = sfav || fav;
         const fk = getFavKey(r);
         rowByKey.set(String(idx), r);
         let chDeltaHtml = '';
-        if (fav) {
-          const dC = Number(r.chance || 0) - Number(fav.data.chance || 0);
+        if (track) {
+          const dC = Number(r.chance || 0) - Number(track.data.chance || 0);
           if (Math.abs(dC) >= 0.1) {
             const sign = dC > 0 ? '+' : '';
             const col = dC > 0 ? '#4ade80' : '#f87171';
-            const dt = fav.data.ts ? new Date(fav.data.ts).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '';
-            chDeltaHtml = `<div style="font-size:10.5px;color:${col};white-space:nowrap;" title="Было ${Number(fav.data.chance).toFixed(1)}% (${dt})">${sign}${dC.toFixed(1)}%</div>`;
+            const dt = track.data.ts ? new Date(track.data.ts).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '';
+            chDeltaHtml = `<div style="font-size:10.5px;color:${col};white-space:nowrap;" title="Было ${Number(track.data.chance).toFixed(1)}% (${dt})">${sign}${dC.toFixed(1)}%</div>`;
           }
         }
         const starColor = fav ? '#fbbf24' : '#475569';
         const starChar = fav ? '★' : '☆';
         const starTitle = fav ? 'Убрать из избранного' : 'Добавить в избранное';
+        const superStyle = sfav ? 'opacity:1;' : 'opacity:0.28;filter:grayscale(1);';
+        const superTitle = sfav ? 'Убрать из супер-избранного' : 'Добавить в супер-избранное';
         return `
           <tr>
-            <td style="white-space:nowrap;"><button type="button" data-fav-idx="${idx}" title="${starTitle}" style="background:none;border:none;color:${starColor};font-size:15px;cursor:pointer;padding:0 5px 0 0;vertical-align:middle;line-height:1;">${starChar}</button>${esc(g.icon)} <span style="color:#cbd5e1;">${esc(g.name)}</span></td>
+            <td style="white-space:nowrap;"><button type="button" data-fav-idx="${idx}" title="${starTitle}" style="background:none;border:none;color:${starColor};font-size:15px;cursor:pointer;padding:0 3px 0 0;vertical-align:middle;line-height:1;">${starChar}</button><button type="button" data-super-idx="${idx}" title="${superTitle}" style="background:none;border:none;font-size:13px;cursor:pointer;padding:0 5px 0 0;vertical-align:middle;line-height:1;${superStyle}">🔥</button>${esc(g.icon)} <span style="color:#cbd5e1;">${esc(g.name)}</span></td>
             <td>${formatIngredientsHtml(r.ingredients)}</td>
             <td>${formatRewardsHtml(r.rewards)}</td>
             ${profitCellHtml(r, ec)}
             ${durCellHtml(ec)}
             ${perHourCellHtml(ec)}
             <td class="num ${chCls}" style="font-weight:700;"><div>${Number(r.chance).toFixed(1)}%</div>${chDeltaHtml}</td>
-            ${raidsCellHtml(r, fav)}
+            ${raidsCellHtml(r, track)}
             <td>${sourceLinksHtml(r)}</td>
           </tr>
         `;
       }).join('');
+      function toggleFavMap(map, r, saveFn) {
+        const existing = findFavIn(map, r);
+        if (existing) {
+          delete map[existing.key];
+        } else {
+          map[getFavKey(r)] = {
+            chance: Number(r.chance || 0),
+            total: Number(r.total_raids || 0),
+            ts: Date.now(),
+          };
+        }
+        saveFn();
+        render();
+      }
       tbody.querySelectorAll('[data-fav-idx]').forEach(btn => {
         btn.onclick = () => {
           const r = rowByKey.get(btn.dataset.favIdx);
-          if (!r) return;
-          const existing = findFav(r);
-          if (existing) {
-            delete state.favorites[existing.key];
-          } else {
-            state.favorites[getFavKey(r)] = {
-              chance: Number(r.chance || 0),
-              total: Number(r.total_raids || 0),
-              ts: Date.now(),
-            };
-          }
-          saveFavorites();
-          render();
+          if (r) toggleFavMap(state.favorites, r, saveFavorites);
+        };
+      });
+      tbody.querySelectorAll('[data-super-idx]').forEach(btn => {
+        btn.onclick = () => {
+          const r = rowByKey.get(btn.dataset.superIdx);
+          if (r) toggleFavMap(state.superFavorites, r, saveSuperFavorites);
         };
       });
     }
@@ -1725,17 +1754,32 @@
     document.getElementById('btnOnlyFav').onclick = () => {
       state.onlyFav = !state.onlyFav;
       if (state.onlyFav) {
+        state.onlySuper = false;
         state.onlyAiRec = false;
+        localStorage.setItem('rw_only_super', '0');
         localStorage.setItem('rw_only_ai', '0');
       }
       localStorage.setItem('rw_only_fav', state.onlyFav ? '1' : '0');
+      render();
+    };
+    document.getElementById('btnOnlySuper').onclick = () => {
+      state.onlySuper = !state.onlySuper;
+      if (state.onlySuper) {
+        state.onlyFav = false;
+        state.onlyAiRec = false;
+        localStorage.setItem('rw_only_fav', '0');
+        localStorage.setItem('rw_only_ai', '0');
+      }
+      localStorage.setItem('rw_only_super', state.onlySuper ? '1' : '0');
       render();
     };
     document.getElementById('btnAiRec').onclick = () => {
       state.onlyAiRec = !state.onlyAiRec;
       if (state.onlyAiRec) {
         state.onlyFav = false;
+        state.onlySuper = false;
         localStorage.setItem('rw_only_fav', '0');
+        localStorage.setItem('rw_only_super', '0');
         if (state.sortBy === 'chance') {
           state.sortBy = 'pph_desc';
           localStorage.setItem('rw_sort', state.sortBy);
