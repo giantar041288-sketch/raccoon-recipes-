@@ -16,8 +16,8 @@ BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 OUT_PATH = os.path.join(BASE_DIR, "data", "recipes.json")
 
 WOTSTAT_ENDPOINTS = (
-    "https://ru.wotstat.info/api/db",
-    "https://mtstat.info/api/db",
+    "https://ru.wotstat.info/api/db/",
+    "https://mtstat.info/api/db/",
 )
 REBALANCE_UTC = "2026-12-09 05:15:00"
 
@@ -355,7 +355,7 @@ def build() -> dict:
         toUInt8(isMastered) AS isServerRecipe,
         toString(recipeId) AS wsRecipeId,
         baseDuration
-    FROM WOT.RaccoonRecipeOutcomesCombined
+    FROM RaccoonRecipes.RaccoonRecipeOutcomesCombined
     WHERE region = 'RU' AND season = 'ny27' AND length(ingredients) = 3
     """
     ws_rows = _wotstat_query(ws_sql, timeout=45)
@@ -487,6 +487,9 @@ def build() -> dict:
                 )
 
     all_list = list(merged.values())
+    if len(all_list) < 100:
+        print(f"SKIPPING write: got only {len(all_list)} recipes (WotStat API failed or returned empty). Keeping existing {OUT_PATH}.")
+        return {}
     for rec in all_list:
         rec["source_label"] = " + ".join(rec["sources"])
 

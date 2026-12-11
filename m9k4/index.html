@@ -1541,9 +1541,9 @@
 
     async function fetchLiveWotStatIntoState() {
       if (!state.raw || !state.raw.recipes) return false;
-      const sql = `SELECT arrayMap(x -> map('kind', x.kind, 'tag', x.tag, 'amount', x.amount), ingredients) AS ingredients, arrayMap(x -> map('kind', x.kind, 'tag', x.tag, 'amount', x.amount), rewards) AS rewards, outcomeRaids, totalRaids, toUInt8(isMastered) AS isServerRecipe, toString(recipeId) AS wsRecipeId, baseDuration FROM WOT.RaccoonRecipeOutcomesCombined WHERE region = 'RU' AND season = 'ny27' AND length(ingredients) = 3`;
+      const sql = `SELECT arrayMap(x -> map('kind', x.kind, 'tag', x.tag, 'amount', x.amount), ingredients) AS ingredients, arrayMap(x -> map('kind', x.kind, 'tag', x.tag, 'amount', x.amount), rewards) AS rewards, outcomeRaids, totalRaids, toUInt8(isMastered) AS isServerRecipe, toString(recipeId) AS wsRecipeId, baseDuration FROM RaccoonRecipes.RaccoonRecipeOutcomesCombined WHERE region = 'RU' AND season = 'ny27' AND length(ingredients) = 3`;
       try {
-        const res = await fetch(`https://ru.wotstat.info/api/db?user=public&database=WOT&default_format=JSON&query=${encodeURIComponent(sql)}`);
+        const res = await fetch(`https://ru.wotstat.info/api/db/?user=public&database=RaccoonRecipes&default_format=JSON&query=${encodeURIComponent(sql)}`);
         if (!res.ok) return false;
         const json = await res.json();
         const wsRows = json.data || [];
@@ -1675,9 +1675,9 @@
         const st = t.replace(/'/g, "\\'");
         return `(has(ingredients.tag, '${st}') OR has(ingredients.tag, '${st}_common'))`;
       }).join(' AND ');
-      const sql = `SELECT ingredients.tag AS i_tag, ingredients.amount AS i_amt, rewards.kind AS r_kind, rewards.tag AS r_tag, rewards.amount AS r_amt, outcomeRaids, totalRaids, toUInt8(isMastered) AS isServerRecipe, toString(recipeId) AS wsRecipeId, baseDuration FROM WOT.RaccoonRecipeOutcomesCombined WHERE region = 'RU' AND season = 'ny27' AND length(ingredients) = 3 AND ${conds} LIMIT 500`;
+      const sql = `SELECT ingredients.tag AS i_tag, ingredients.amount AS i_amt, rewards.kind AS r_kind, rewards.tag AS r_tag, rewards.amount AS r_amt, outcomeRaids, totalRaids, toUInt8(isMastered) AS isServerRecipe, toString(recipeId) AS wsRecipeId, baseDuration FROM RaccoonRecipes.RaccoonRecipeOutcomesCombined WHERE region = 'RU' AND season = 'ny27' AND length(ingredients) = 3 AND ${conds} LIMIT 500`;
       try {
-        const res = await fetch(`https://ru.wotstat.info/api/db?user=public&database=WOT&default_format=JSON&query=${encodeURIComponent(sql)}`);
+        const res = await fetch(`https://ru.wotstat.info/api/db/?user=public&database=RaccoonRecipes&default_format=JSON&query=${encodeURIComponent(sql)}`);
         if (!res.ok) return;
         const json = await res.json();
         const wsRows = json.data || [];
