@@ -411,6 +411,7 @@
     <div style="display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap;align-items:center;">
       <button class="tab active-cyan" id="siteNavRaccoon" data-site-page="raccoon" style="font-size:13px;padding:8px 14px;">🦝 Рецепты Енота</button>
       <button class="tab" id="siteNavClan" data-site-page="clan" style="font-size:13px;padding:8px 14px;">🛡 Клан [O_YES] — Вылазки и ГК</button>
+      <button class="tab" id="siteNavClanVqlts" data-site-page="clan_vqlts" style="font-size:13px;padding:8px 14px;">⚡ Клан [VQLTS] — Вылазки и ГК</button>
     </div>
     <div class="card" id="raccoonCard">
       <div class="head">
@@ -515,10 +516,10 @@
     <div class="card" id="clanCard" style="display:none;">
       <div class="head">
         <div>
-          <div class="title">🛡 Клан [O_YES] _The Cartel_ — Состав, Вылазки и ГК</div>
+          <div class="title" id="clanCardTitle">🛡 Клан [O_YES] _The Cartel_ — Состав, Вылазки и ГК</div>
           <div class="sub" id="clanSub">Загрузка базы клана... • Полезн. = Урон + 0.5×Натанк + 0.7×Ассист</div>
         </div>
-        <div class="controls" style="display:none;">
+        <div class="controls">
           <label class="btn" style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;">
             📂 Загрузить реплеи (.mtreplay / .csv)
             <input type="file" id="clanCsvUpload" accept=".mtreplay,.csv" multiple style="display:none;">
@@ -2236,9 +2237,23 @@
       else renderIngredientPicker(e.target.value);
     };
 
+    const CLAN_CONFIGS = {
+      clan: {
+        tag: 'O_YES',
+        title: '🛡 Клан [O_YES] _The Cartel_ — Состав, Вылазки и ГК',
+        jsonUrl: '../clan_data.json',
+      },
+      clan_vqlts: {
+        tag: 'VQLTS',
+        title: '⚡ Клан [VQLTS] VOLTS — Состав, Вылазки и ГК',
+        jsonUrl: '../clan_vqlts_data.json',
+      },
+    };
+
     const clanState = {
       page: localStorage.getItem('rw_site_page') || 'raccoon',
       data: null,
+      cache: {},
       mode: 'all_clan',
       period: '7d',
       dateFrom: '',
@@ -2254,21 +2269,42 @@
     };
 
     function applySitePage() {
-      const isClan = clanState.page === 'clan';
+      const cfg = CLAN_CONFIGS[clanState.page];
+      const isClan = Boolean(cfg);
       document.getElementById('siteNavRaccoon').classList.toggle('active-cyan', !isClan);
-      document.getElementById('siteNavClan').classList.toggle('active-gold', isClan);
+      document.getElementById('siteNavClan').classList.toggle('active-gold', clanState.page === 'clan');
+      document.getElementById('siteNavClanVqlts').classList.toggle('active-gold', clanState.page === 'clan_vqlts');
       document.getElementById('raccoonCard').style.display = isClan ? 'none' : 'block';
       document.getElementById('clanCard').style.display = isClan ? 'block' : 'none';
-      if (isClan && !clanState.data) loadClanJson();
+      if (isClan) {
+        document.getElementById('clanCardTitle').textContent = cfg.title;
+        clanState.expanded.clear();
+        clanState.map = 'all';
+        clanState.side = 'all';
+        clanState.enemy = 'all';
+        if (clanState.cache[clanState.page]) {
+          clanState.data = clanState.cache[clanState.page];
+          renderClanTable();
+        } else {
+          clanState.data = null;
+          loadClanJson(clanState.page);
+        }
+      }
     }
 
-    async function loadClanJson() {
+    async function loadClanJson(pageKey) {
+      const key = pageKey || clanState.page;
+      const cfg = CLAN_CONFIGS[key] || CLAN_CONFIGS.clan;
       try {
-        const r = await fetch('../clan_data.json?t=' + Date.now());
-        clanState.data = await r.json();
-        renderClanTable();
+        const r = await fetch(cfg.jsonUrl + '?t=' + Date.now());
+        const data = await r.json();
+        clanState.cache[key] = data;
+        if (clanState.page === key) {
+          clanState.data = data;
+          renderClanTable();
+        }
       } catch (e) {
-        document.getElementById('clanTbody').innerHTML = '<tr><td colspan="13" style="text-align:center;color:#f87171;">Не удалось загрузить clan_data.json</td></tr>';
+        document.getElementById('clanTbody').innerHTML = '<tr><td colspan="13" style="text-align:center;color:#f87171;">Не удалось загрузить базу клана</td></tr>';
       }
     }
 
@@ -2788,7 +2824,8 @@
                 if (ec) enemyClans[ec] = (enemyClans[ec] || 0) + 1;
                 continue;
               }
-              if (pi.clanAbbrev !== 'O_YES') continue;
+              const activeClanTag = (CLAN_CONFIGS[clanState.page] && CLAN_CONFIGS[clanState.page].tag) || 'O_YES';
+              if (pi.clanAbbrev !== activeClanTag) continue;
               const nick = pi.name;
               if (!nick) continue;
               bPlayers.push({
