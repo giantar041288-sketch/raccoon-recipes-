@@ -520,7 +520,10 @@
           <div class="sub" id="clanSub">Загрузка базы клана... • Полезн. = Урон + 0.5×Натанк + 0.7×Ассист</div>
         </div>
         <div class="controls" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-          <button class="tab" id="clanCommanderBtn" type="button" title="Показать только бои, в которых участвовал Ruslan_Tank_34" style="display:none;font-size:12px;padding:7px 12px;">🎖 Полевой: Ruslan_Tank_34</button>
+          <div id="clanCommanderBtns" style="display:none;gap:6px;flex-wrap:wrap;align-items:center;">
+            <button class="tab" data-clan-cmd="Ruslan_Tank_34" type="button" title="Показать только бои, в которых участвовал Ruslan_Tank_34" style="font-size:12px;padding:7px 12px;">🎖 Полевой: Ruslan_Tank_34</button>
+            <button class="tab" data-clan-cmd="belaruss1k" type="button" title="Показать только бои, в которых участвовал belaruss1k" style="font-size:12px;padding:7px 12px;">🎖 Полевой: belaruss1k</button>
+          </div>
           <label class="btn" style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;">
             📂 Загрузить реплеи (.mtreplay / .csv)
             <input type="file" id="clanCsvUpload" accept=".mtreplay,.csv" multiple style="display:none;">
@@ -2285,10 +2288,10 @@
         clanState.side = 'all';
         clanState.enemy = 'all';
         clanState.commander = 'all';
-        const cmdBtn = document.getElementById('clanCommanderBtn');
-        if (cmdBtn) {
-          cmdBtn.style.display = clanState.page === 'clan_vqlts' ? 'inline-flex' : 'none';
-          cmdBtn.classList.remove('active-gold');
+        const cmdWrap = document.getElementById('clanCommanderBtns');
+        if (cmdWrap) {
+          cmdWrap.style.display = clanState.page === 'clan_vqlts' ? 'flex' : 'none';
+          cmdWrap.querySelectorAll('[data-clan-cmd]').forEach(b => b.classList.remove('active-gold'));
         }
         if (clanState.cache[clanState.page]) {
           clanState.data = clanState.cache[clanState.page];
@@ -2733,11 +2736,14 @@
         setTimeout(() => { btn.textContent = '📋'; }, 1200);
       } catch (_) {}
     };
-    document.getElementById('clanCommanderBtn').onclick = () => {
-      clanState.commander = clanState.commander === 'Ruslan_Tank_34' ? 'all' : 'Ruslan_Tank_34';
-      document.getElementById('clanCommanderBtn').classList.toggle('active-gold', clanState.commander !== 'all');
-      renderClanTable();
-    };
+    document.querySelectorAll('[data-clan-cmd]').forEach(btn => {
+      btn.onclick = () => {
+        const cmd = btn.dataset.clanCmd;
+        clanState.commander = clanState.commander === cmd ? 'all' : cmd;
+        document.querySelectorAll('[data-clan-cmd]').forEach(b => b.classList.toggle('active-gold', b.dataset.clanCmd === clanState.commander));
+        renderClanTable();
+      };
+    });
     document.getElementById('clanSearchInput').oninput = (e) => {
       clanState.search = e.target.value || '';
       renderClanTable();
