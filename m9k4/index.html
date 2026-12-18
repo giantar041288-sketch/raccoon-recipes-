@@ -519,7 +519,8 @@
           <div class="title" id="clanCardTitle">🛡 Клан [O_YES] _The Cartel_ — Состав, Вылазки и ГК</div>
           <div class="sub" id="clanSub">Загрузка базы клана... • Полезн. = Урон + 0.5×Натанк + 0.7×Ассист</div>
         </div>
-        <div class="controls">
+        <div class="controls" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+          <button class="tab" id="clanCommanderBtn" type="button" title="Показать только бои, в которых участвовал Ruslan_Tank_34" style="display:none;font-size:12px;padding:7px 12px;">🎖 Полевой: Ruslan_Tank_34</button>
           <label class="btn" style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;">
             📂 Загрузить реплеи (.mtreplay / .csv)
             <input type="file" id="clanCsvUpload" accept=".mtreplay,.csv" multiple style="display:none;">
@@ -2265,6 +2266,7 @@
       map: 'all',
       side: 'all',
       enemy: 'all',
+      commander: 'all',
       expanded: new Set(),
     };
 
@@ -2282,6 +2284,12 @@
         clanState.map = 'all';
         clanState.side = 'all';
         clanState.enemy = 'all';
+        clanState.commander = 'all';
+        const cmdBtn = document.getElementById('clanCommanderBtn');
+        if (cmdBtn) {
+          cmdBtn.style.display = clanState.page === 'clan_vqlts' ? 'inline-flex' : 'none';
+          cmdBtn.classList.remove('active-gold');
+        }
         if (clanState.cache[clanState.page]) {
           clanState.data = clanState.cache[clanState.page];
           renderClanTable();
@@ -2426,6 +2434,7 @@
       };
       for (const b of (battles || [])) {
         if (!clanBattleInPeriod(b.dt)) continue;
+        if (clanState.commander !== 'all' && !(b.players || []).some(p => p.nick === clanState.commander)) continue;
         if (mb[b.mode] !== undefined) mb[b.mode] += 1;
         mb.all_clan += 1;
         if (curMode !== 'all_clan' && b.mode !== curMode) continue;
@@ -2723,6 +2732,11 @@
         btn.textContent = '✓';
         setTimeout(() => { btn.textContent = '📋'; }, 1200);
       } catch (_) {}
+    };
+    document.getElementById('clanCommanderBtn').onclick = () => {
+      clanState.commander = clanState.commander === 'Ruslan_Tank_34' ? 'all' : 'Ruslan_Tank_34';
+      document.getElementById('clanCommanderBtn').classList.toggle('active-gold', clanState.commander !== 'all');
+      renderClanTable();
     };
     document.getElementById('clanSearchInput').oninput = (e) => {
       clanState.search = e.target.value || '';
